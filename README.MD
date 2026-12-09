@@ -36,7 +36,7 @@ Bir gün eksik kalmak, yolculuğun sona erdiği anlamına gelmez. Önemli olan y
 
 Projeyi bilgisayarınızda çalıştırmak için:
 
-git clone https://github.com/KULLANICI_ADIN/siyer-takvim.git
+git clone https://github.com/HuseyinEnesYilmaz00/SiyerTakvim.git
 cd siyer-takvim
 npm install
 
