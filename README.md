@@ -1,0 +1,43 @@
+# Siyer Takvim
+
+Next.js uygulaması, Supabase Auth ve PostgreSQL kullanır. Cloudflare Workers dağıtımı OpenNext üzerinden yapılır.
+
+## Yerel kurulum
+
+1. `npm ci` ile bağımlılıkları yükle.
+2. Siyer Takvim için ayrılmış Supabase projesinde `supabase/migrations/202612070001_journeys.sql` dosyasını uygula.
+3. `.env.example` alanlarını `.env.local` dosyasında doldur. Tarayıcıya açık publishable key kullanılır.
+4. Supabase Authentication URL Configuration bölümünde geliştirme adresini ve üretim adresini izinli yönlendirmelere ekle. Şifre yenileme için bu adreslerin `/?recover=1` biçimini de ekle.
+5. `npm run dev` ile uygulamayı aç.
+
+## Cloudflare yayını
+
+Dağıtım öncesinde Supabase adresi ve publishable key derleme ortamında tanımlanır. Wrangler oturumu açıkken `npm run deploy` ayrı `siyer-takvim` Worker’ını kullanır. Supabase Site URL alanını yayın adresiyle güncelle.
+
+## Pilot doğrulaması
+
+İki ayrı hesapla kayıt, e-posta doğrulama, şifre yenileme, plan onayı, görev işaretleme ve yeniden girişte planın geri yüklenmesi denenir. Bir hesabın diğer hesabın planına erişemediği ve iki sekmede aynı planı düzenlerken çakışmanın gösterildiği kontrol edilir.
+
+## Anonim geri bildirim
+
+`202612070002_feedback_limit.sql` şemasını uygula ve `anonymous-feedback` Supabase Edge Function'ını dağıt. İşlev için `RESEND_API_KEY`, `FEEDBACK_FROM_EMAIL` (doğrulanmış gönderici) ve `FEEDBACK_RECIPIENT_EMAIL` tanımlanır. Canlı adres değişirse `FEEDBACK_ORIGIN` güncellenir.
+
+İşlev oturumu doğrular, hesap başına dakika sınırı uygular ve Resend'e yalnızca mesajı gönderir. Hesap bilgileri e-posta içeriğine veya Reply-To alanına eklenmez.
+
+## PWA ve Web Push
+
+Uygulama manifest, 192/512 px ikonlar, özel kurulum istemi ve service worker ile kurulabilir PWA olarak çalışır. Uygulama kabuğu, ikonlar ve açılış videosu önbelleğe alınır; ağ yoksa önbellekteki uygulama veya çevrimdışı sayfası gösterilir. Service worker yalnızca üretim derlemesinde kaydedilir. API cevapları ve kişisel veriler önbelleğe alınmaz.
+
+Yeni service worker hazır olduğunda uygulama içi güncelleme bildirimi gösterilir. iPhone ve iPad kullanıcılarına Safari'nin Ana Ekrana Ekle adımları sunulur. Genel görev bildirimlerinin abonelik ve zamanlama altyapısı ayrıdır; bildirim izni yalnızca kullanıcının açık eylemiyle istenir.
+
+Günlük hatırlatıcı için `202612080001_push_notifications.sql` migrasyonunu uygula. Supabase Edge Function olarak `send-daily-reminders` klasörünü dağıt; `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` ve isteğe bağlı `CRON_SECRET` secret'larını tanımla. Function'ı Supabase Cron ile beş dakikada bir çalıştır. Tarayıcıdaki public VAPID anahtarı aynı anahtar çiftinin public tarafı olmalıdır.
+
+## Ramazan efektleri
+
+Kandil ve kutlama efektleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, sürümü sabitlenmiş jsDelivr dağıtımıyla yüklenir. Paket erişilemezse yerel CSS kandilleri yedek olarak gösterilmeye devam eder. Görev, gün ve rozet tamamlamaları uygulama içi `siyer:celebrate` olayıyla farklı yoğunluklarda kutlanır.
+
+## İsteğe bağlı AI plan stratejisi
+
+Plan oluşturma uç noktası önce kullanıcının Supabase oturumunu doğrular, ardından profilden yalnızca planlama için izin verilen alanları çıkarır. Hitap adı, e-posta ve kullanıcı kimliği dış servise gönderilmez.
+
+`GEMINI_API_KEY` ve `GEMINI_MODEL` sunucu ortamında tanımlıysa Gemini Interactions API üzerinden şemalı bir plan stratejisi istenir. Anahtarlar `NEXT_PUBLIC_` ile başlamaz ve tarayıcı paketine eklenmez. AI yanıtı katalog kimlikleri, sıklık ve artış sınırlarıyla yeniden doğrulanır. Değişkenler tanımlı değilse veya istek başarısız olursa aynı uç nokta kurallı stratejiyi döndürür.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#e7f1f8"/>
+  <path fill="#29485d" d="M84 339h344v18H84zm44-15c-19-104 75-186 128-213-29 31-95 106-75 213zm256 0H331c20-107-46-182-75-213 53 27 147 109 128 213z"/>
+  <path fill="#6389a6" d="M190 324c-14-73 35-132 66-161-17 38-39 101-17 161zm132 0h-49c22-60 0-123-17-161 31 29 80 88 66 161z"/>
+  <path fill="#29485d" d="M244 223h24v101h-24z"/>
+  <circle cx="256" cy="214" r="13" fill="#e9b97e"/>
+  <text x="256" y="418" text-anchor="middle" font-family="system-ui,sans-serif" font-size="54" font-weight="800" fill="#29485d">SİYER</text>
+  <text x="256" y="457" text-anchor="middle" font-family="system-ui,sans-serif" font-size="29" font-weight="700" letter-spacing="8" fill="#6389a6">TAKVİM</text>
+</svg>

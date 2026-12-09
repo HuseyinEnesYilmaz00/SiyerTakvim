@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Siyer Takvim hesabını doğrula</title></head>
+<body style="margin:0;padding:0;background:#edf5fb;font-family:Arial,Helvetica,sans-serif;color:#203544;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf5fb;padding:32px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dce8ef;border-radius:24px;overflow:hidden;box-shadow:0 18px 45px rgba(32,53,68,.12);">
+        <tr><td style="background:#29485d;padding:34px 34px 30px;text-align:center;color:#ffffff;">
+          <div style="font-size:42px;line-height:1;margin-bottom:12px;color:#f6d992;">☾</div>
+          <div style="font-size:12px;letter-spacing:3px;font-weight:700;color:#c9dce8;">SİYER TAKVİM</div>
+          <h1 style="font-size:27px;line-height:1.25;margin:14px 0 8px;color:#ffffff;">Yolculuğun başlamak üzere</h1>
+          <p style="font-size:14px;line-height:1.7;margin:0;color:#dce9f0;">Kişisel Üç Aylar planını korumak ve hesabını açmak için e-posta adresini doğrula.</p>
+        </td></tr>
+        <tr><td style="padding:34px;">
+          <p style="font-size:15px;line-height:1.75;margin:0 0 22px;color:#405968;">Ankette verdiğin cevaplar hesabınla eşleştirildi. Aşağıdaki düğmeye bastığında plan önizlemen seni bekliyor olacak.</p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#29485d;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:12px;box-shadow:0 8px 18px rgba(41,72,93,.24);">Hesabımı doğrula</a>
+          </td></tr></table>
+          <div style="margin-top:28px;padding:16px 18px;background:#f4f8fb;border:1px solid #dce8ef;border-radius:14px;">
+            <p style="font-size:12px;line-height:1.65;margin:0;color:#607886;">Bu hesabı sen oluşturmadıysan e-postayı dikkate alma. Düğme çalışmazsa aşağıdaki bağlantıyı tarayıcına yapıştır:</p>
+            <p style="font-size:11px;line-height:1.55;margin:8px 0 0;word-break:break-all;color:#29485d;">{{ .ConfirmationURL }}</p>
+          </div>
+        </td></tr>
+        <tr><td style="padding:18px 34px 26px;text-align:center;border-top:1px solid #e7eff4;">
+          <p style="font-size:11px;line-height:1.6;margin:0;color:#8497a3;">Her güzel alışkanlık küçük bir adımla başlar.<br>Siyer Takvim</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

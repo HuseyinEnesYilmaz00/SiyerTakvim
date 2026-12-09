@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Siyer Takvim",
+  "short_name": "Siyer Takvim",
+  "description": "Üç Aylar boyunca Ramazan'a hazırlanmak için kişisel manevi yolculuk planı.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#edf5fb",
+  "theme_color": "#6389a6",
+  "categories": ["lifestyle", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {"src": "/siyer-takvim-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/siyer-takvim-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/siyer-takvim-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

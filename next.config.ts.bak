@@ -1,0 +1,8 @@
+import { withVibedit } from '@vibedit/next';
+import type { NextConfig } from 'next';
+
+const config: NextConfig = {
+  outputFileTracingRoot: __dirname,
+  ...(process.env.SIYER_STATIC_EXPORT === '1' ? { output: 'export' } : {}),
+};
+export default withVibedit(config);

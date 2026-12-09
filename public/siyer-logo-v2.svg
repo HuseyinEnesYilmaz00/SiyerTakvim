@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <g fill="currentColor">
+    <path d="M140 296h520v8H140zm63-18c-28-156 112-278 197-318-48 48-151 160-112 318zm394 0h-85c39-158-64-270-112-318 85 40 225 162 197 318z" transform="translate(0 42) scale(1 .72)"/>
+    <path d="M302 278c-20-105 48-191 98-231-27 53-63 142-28 231zm196 0h-70c35-89-1-178-28-231 50 40 118 126 98 231z" transform="translate(0 42) scale(1 .72)" opacity=".72"/>
+    <rect x="388" y="159" width="24" height="83" rx="6"/>
+    <circle cx="400" cy="147" r="12"/>
+    <path d="M126 297h548v7H126zm0 106h548v7H126z"/>
+    <text x="400" y="382" text-anchor="middle" font-family="system-ui,sans-serif" font-size="86" font-weight="800" letter-spacing="2">SİYER VAKFİ</text>
+  </g>
+</svg>

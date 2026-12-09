@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-labelledby="title">
+  <title id="title">Siyer Takvim</title>
+  <g fill="#111111">
+    <path d="M675 304h-52c0 0 119-86-224-269h28c0 0 318 139 248 269z"/>
+    <path d="M132 304h52c0 0-119-86 224-269h-28c0 0-318 139-248 269z"/>
+    <path d="M229 303h51c0 0-171-122 310-305h-27c0 0-448 142-334 305z"/>
+    <path d="M579 304h-51c0 0 171-122-310-305h27c0 0 448 142 334 305z"/>
+    <path d="M294 305h47c0 0-1-9 7-9l-1-102c0 0-78 54-53 111z"/>
+    <path d="M521 305h-46c0 0 1-9-7-9l1-101c0 0 77 53 52 110z"/>
+    <rect x="2" y="298" width="801" height="8"/>
+    <rect x="2" y="442" width="801" height="8"/>
+    <rect x="363" y="142" width="16" height="46" rx="8"/>
+    <rect x="398" y="142" width="16" height="46" rx="8"/>
+    <rect x="435" y="142" width="16" height="46" rx="8"/>
+    <text x="407" y="279" text-anchor="middle" font-family="system-ui,sans-serif" font-size="88" font-weight="800">15</text>
+    <text x="407" y="410" text-anchor="middle" font-family="system-ui,sans-serif" font-size="92" font-weight="800">SİYER TAKVİM</text>
+  </g>
+</svg>
