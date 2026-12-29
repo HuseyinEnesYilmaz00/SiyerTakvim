@@ -12,7 +12,25 @@ Next.js uygulaması, Supabase Auth ve PostgreSQL kullanır. Cloudflare Workers d
 
 ## Cloudflare yayını
 
-Dağıtım öncesinde Supabase adresi ve publishable key derleme ortamında tanımlanır. Wrangler oturumu açıkken `npm run deploy` ayrı `siyer-takvim` Worker’ını kullanır. Supabase Site URL alanını yayın adresiyle güncelle.
+Yayın, Cloudflare Workers Builds ile yapılır: `main` dalına giren her değişiklik derlenip canlı Worker'a gönderilir. Bağlantı, canlı Worker'ın kendi sayfasından kurulur (Settings > Builds > Connect):
+
+| Alan | Değer |
+| --- | --- |
+| Git branch | `main` |
+| Build command | `npm run cf:build` |
+| Deploy command | `npm run cf:deploy` |
+| Build variables | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+
+`NEXT_PUBLIC_` değerleri derleme sırasında pakete gömülür, bu yüzden Worker'ın çalışma zamanı değişkenlerine değil Build variables bölümüne yazılır. Supabase değerleri eksikse `cf:build` yayından önce durur. `GEMINI_API_KEY` gibi sunucu değerleri Worker'ın Variables and Secrets bölümünde kalır; `keep_vars` bunların yayında silinmesini önler.
+
+`wrangler.jsonc` içindeki `name`, canlı Worker'ın adıyla aynı olmalıdır. Workers Builds bağlı olduğu Worker'ın adını kullanır, ancak elle çalıştırılan `npm run deploy` doğrudan bu dosyadaki ada yayın yapar. Supabase Site URL alanı yayın adresiyle aynı olmalıdır.
+
+### Veritabanı migrasyonları
+
+Veritabanı Supabase'dedir ve Cloudflare yayını migrasyonları **uygulamaz**. Depo Supabase GitHub entegrasyonuna da bağlıdır. Supabase'de Project Settings > Integrations altındaki "Deploy to production" ayarı:
+
+- **Açıksa** `supabase/migrations` altındaki yeni dosyalar `main` dalına girince Supabase tarafından uygulanır; aynı SQL ayrıca elle çalıştırılmaz.
+- **Kapalıysa** yeni dosya önce SQL Editor'da bir kez çalıştırılır, sonra değişiklik `main` dalına alınır.
 
 ## Pilot doğrulaması
 
