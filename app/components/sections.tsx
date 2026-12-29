@@ -4,28 +4,25 @@ import { useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
-  Award,
   Calendar,
   CalendarCheck,
   CheckCircle2,
   ChevronRight,
-  Flame,
   LogIn,
   LogOut,
-  Moon,
   RotateCcw,
   Send,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   User,
 } from 'lucide-react';
 import type { Day } from '@/lib/planner';
-import { badgeDefinitions, badgeStats } from '@/lib/badges';
+import { badgeDefinitions, badgeStats, isEarned } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
 import { glass } from '@/lib/glass';
 import { NotificationSettings } from './notification-settings';
 import { SkylinePicker, ThemeToggle } from './theme-chrome';
+import { BadgeCollection } from './badges';
 import { JourneyMap } from './journey-map';
 import { Sky } from './sky';
 
@@ -131,22 +128,7 @@ export function Profile({
   onSignIn?: () => void;
 }) {
   const stats = badgeStats(days);
-  const badges = badgeDefinitions.map((badge) => ({
-    ...badge,
-    earned: badge.earned(stats),
-    icon: badge.category === 'task' ? Sparkles : badge.category === 'day' ? Moon :
-      badge.category === 'streak' ? Flame : Award,
-    renk: badge.category === 'task' ? 'badge-task' : badge.category === 'day' ? 'badge-day' :
-      badge.category === 'streak' ? 'badge-streak' : 'badge-note',
-  }));
-
-  const earnedCount = badges.filter((badge) => badge.earned).length;
-  const [secilenRozet, setSecilenRozet] = useState<{
-    title: string;
-    description: string;
-    earned: boolean;
-  } | null>(null);
-
+  const earnedCount = badgeDefinitions.filter((badge) => isEarned(badge, stats)).length;
   const initials = name
     ? name
         .split(' ')
@@ -185,7 +167,7 @@ export function Profile({
         <dl className="mt-9 flex flex-wrap gap-x-10 sm:gap-x-16 gap-y-5">
           {[
             { label: 'Tamamlanan', value: stats.completedTasks },
-            { label: 'Devam zinciri', value: stats.streak },
+            { label: stats.longestStreak > stats.streak ? `Günlük zincir, en uzunu ${stats.longestStreak}` : 'Günlük zincir', value: stats.streak },
             { label: 'Rozet', value: earnedCount },
           ].map((stat) => (
             <div key={stat.label} className="flex flex-col-reverse justify-end">
@@ -197,6 +179,8 @@ export function Profile({
       </Sky>
 
       <JourneyMap days={days} />
+
+      <BadgeCollection stats={stats} />
 
       <div className={glass.card}>
         <h2 className={`${glass.title} mb-2`}>Plan ve görünüm</h2>
@@ -216,42 +200,6 @@ export function Profile({
               <Trash2 className="size-5" /> Planı tamamen sil
             </button>
           </>}
-        </div>
-      </div>
-
-      {/* Rozetlerim */}
-      <div className={glass.card}>
-        <div className={glass.cardHead}>
-          <h2 className={glass.title}>Rozetlerim</h2>
-          <span className="text-sm text-muted-foreground">
-            {earnedCount} / {badges.length}
-          </span>
-        </div>
-        <div className="grid grid-cols-4 sm:grid-cols-6 gap-x-2 gap-y-5 -mx-1">
-          {badges.map((badge) => {
-            const Ikon = badge.icon;
-            return (
-              <button
-                key={badge.title}
-                type="button"
-                onClick={() =>
-                  setSecilenRozet({
-                    title: badge.title,
-                    description: badge.description,
-                    earned: badge.earned,
-                  })
-                }
-                className="flex flex-col items-center gap-2 text-center cursor-pointer"
-              >
-                <span className={`badge-disc ${badge.earned ? badge.renk : ''}`}>
-                  <Ikon className="size-6" strokeWidth={1.5} />
-                </span>
-                <span className={`text-xs leading-tight ${badge.earned ? 'text-foreground' : 'text-muted-foreground'}`}>
-                  {badge.title}{!badge.earned && <span className="sr-only"> (henüz kazanılmadı)</span>}
-                </span>
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -298,26 +246,6 @@ export function Profile({
       {/* Geri Bildirim */}
       <GeriBildirimKarti />
 
-      {secilenRozet && (
-        <div className={glass.overlay} onClick={() => setSecilenRozet(null)}>
-          <div className={glass.modal} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xl font-semibold tracking-tight text-foreground">{secilenRozet.title}</h3>
-              <button
-                type="button"
-                onClick={() => setSecilenRozet(null)}
-                className="text-muted-foreground hover:text-foreground size-11 -m-2 text-sm transition cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            <p className="text-base text-muted-foreground">{secilenRozet.description}</p>
-            <p className="text-sm font-medium mt-4 text-primary">
-              {secilenRozet.earned ? '✓ Bu rozeti kazandın' : 'Henüz kazanılmadı'}
-            </p>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
@@ -25,7 +25,7 @@ import {
   dateKey,
   dayDate,
   makePlan,
-  planCoverageIssues,
+  unplacedTitles,
   addDays,
   markEditedDays,
   mergePlan,
@@ -49,6 +49,8 @@ import { newlyEarnedBadges } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
 import { gecisProps, glass } from '@/lib/glass';
 import { Onboarding, pendingKey, type Registration } from './components/onboarding';
+import { examPhase } from '@/lib/availability';
+import { AcademicCalendar, type AcademicFields } from './components/academic-fields';
 import { TimeBlocks } from './components/time-blocks';
 import { Calendar } from './components/calendar';
 import { MyDay } from './components/my-day';
@@ -169,6 +171,13 @@ function Survey({
   const [error, setError] = useState('');
   const [habits, setHabits] = useState<Habit[]>(initial.habits ?? []);
   const [blocks, setBlocks] = useState(initial.commitments ?? []);
+  const student = initial.role === 'ogrenci' || initial.role === 'ikisi';
+  const worker = initial.role === 'calisan' || initial.role === 'ikisi';
+  const [academic, setAcademic] = useState<AcademicFields>({
+    termEnd: initial.termEnd, finalsStart: initial.finalsStart, finalsEnd: initial.finalsEnd,
+    examDates: initial.examDates, classes: initial.classes,
+  });
+  const [workHours, setWorkHours] = useState(initial.workHours ?? []);
   const [ramadanFast, setRamadanFast] = useState(initial.ramadanFast !== false);
   const [selectedGoals, setSelectedGoals] = useState<Goal[]>(initial.goals);
   const [targets, setTargets] = useState<NonNullable<PlanProfile['targets']>>(
@@ -190,8 +199,13 @@ function Survey({
       setError('En az bir etkinlik seç veya adını yazarak bir alışkanlık ekle.');
       return;
     }
-    if (blocks.some((block) => block.start >= block.end)) {
+    if ([...blocks, ...(academic.classes ?? []), ...workHours].some((block) => block.start >= block.end)) {
       setError('Dolu saatlerde bitiş, başlangıçtan sonra olmalı.');
+      return;
+    }
+    const { finalsStart, finalsEnd } = academic;
+    if (Boolean(finalsStart) !== Boolean(finalsEnd) || (finalsStart && finalsEnd && finalsEnd < finalsStart)) {
+      setError('Final başlangıcı ve bitişini birlikte ve tarih sırasıyla gir.');
       return;
     }
     if (
@@ -217,6 +231,8 @@ function Survey({
       habits: cleaned,
       ramadanFast,
       commitments: blocks,
+      ...(student ? { ...academic, examDates: [...new Set((academic.examDates ?? []).filter(Boolean))].sort() } : {}),
+      ...(worker ? { workHours } : {}),
       gender: (data.get('gender') || initial.gender) as PlanProfile['gender'],
       currentRoutine: data.get('routine') as PlanProfile['currentRoutine'],
       intention: data.get('intention') as PlanProfile['intention'],
@@ -270,6 +286,12 @@ function Survey({
             </select>
           </label>
         </div>
+
+        {/* Kayıt sırasında bu bilgiler önceki adımlarda alınır. */}
+        {!registering && student && <AcademicCalendar value={academic} onChange={setAcademic} />}
+        {!registering && worker && (
+          <TimeBlocks blocks={workHours} onChange={setWorkHours} label="Haftalık çalışma saatlerin" addLabel="Çalışma saati ekle" />
+        )}
 
         <TimeBlocks
           blocks={blocks}
@@ -941,6 +963,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
   const [planning, setPlanning] = useState(false);
   const [weeklyNotice, setWeeklyNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const celebrated = useRef(new Set<string>());
   const today = dateKey(new Date());
   const journeyToday = today;
   const [selectedDate, setSelectedDate] = useState(journeyToday);
@@ -1078,18 +1101,21 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
     });
     // Yeniden oluşturma elle yapılan değişiklikleri bırakır ama günün notunu korur.
     const days = mergePlan(journey?.days ?? [], proposedPlan(revisedProfile, key), false);
-    const coverage = planCoverageIssues(revisedProfile, days);
-    if (coverage.length) {
-      await keepLoaderVisible();
-      setError(`Plan denetimi tamamlanamadı: ${coverage[0].missing.map(goal => catalog[goal].title).join(', ')} programa düşmedi.`);
-      setPlanning(false);
-      return;
-    }
+    const unplaced = unplacedTitles(revisedProfile, days);
+    if (unplaced.length) toast.warning(`Dolu saatlerin dışında yer bulunamadı, plana eklenmedi: ${unplaced.join(', ')}.`);
     await keepLoaderVisible();
     setError('');
     setDraft({ profile: revisedProfile, days });
     setView('preview');
     setPlanning(false);
+  }
+
+  /** Rozet, kayıt başarılı olunca ve bu oturumda bir kez kutlanır. Kayıt başarısızsa null döner. */
+  async function saveWithAwards(days: Day[]) {
+    if (!journey || !(await save({ profile: journey.profile, days }))) return null;
+    const awards = newlyEarnedBadges(journey.days, days, today).filter((badge) => !celebrated.current.has(badge.id));
+    awards.forEach((badge) => celebrated.current.add(badge.id));
+    return awards;
   }
 
   async function deleteJourney() {
@@ -1115,7 +1141,9 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
   const currentDay = journey?.days.find((day) => day.date === selectedDate);
   const actualCurrentDay = journey?.days.find((day) => day.date === currentDate);
   const latestWeeklyReview = journey?.profile.weeklyReviews?.at(-1);
-  const currentWeeklyNotice =
+  const examNotice = journey && examPhase(journey.profile, today) === 'exam'
+    ? 'Sınav dönemindesin; planın bilerek hafif tutuldu. Rabbim zihin açıklığı ve kolaylık versin.' : '';
+  const currentWeeklyNotice = examNotice ||
     weeklyNotice ||
     (latestWeeklyReview &&
     today >= latestWeeklyReview.weekStart &&
@@ -1366,8 +1394,8 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                   if (days) void save({ profile: journey.profile, days });
                   else setError('Sonraki dört günde uygun boşluk olmadığı için plan değişmedi.');
                 }}
-                onTask={(id, done) => {
-                  if (!journey) return [];
+                onTask={async (id, done) => {
+                  if (!journey) return null;
                   const days = journey.days.map((day) =>
                     day.date !== selectedDate
                       ? day
@@ -1378,18 +1406,14 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                           ),
                         }
                   );
-                  const awards = done ? newlyEarnedBadges(journey.days, days, today) : [];
-                  void save({ profile: journey.profile, days });
-                  return awards;
+                  return saveWithAwards(days);
                 }}
-                onReflection={(reflection) => {
-                  if (!journey) return [];
+                onReflection={async (reflection) => {
+                  if (!journey) return null;
                   const days = journey.days.map((day) =>
                     day.date === selectedDate && !day.reflection ? { ...day, reflection } : day
                   );
-                  const awards = newlyEarnedBadges(journey.days, days, today);
-                  void save({ profile: journey.profile, days });
-                  return awards;
+                  return saveWithAwards(days);
                 }}
               />
             )}

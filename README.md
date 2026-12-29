@@ -61,7 +61,11 @@ Kurulum:
 
 ## Ramazan efektleri
 
-Kandil ve kutlama efektleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, sürümü sabitlenmiş jsDelivr dağıtımıyla yüklenir. Paket erişilemezse yerel CSS kandilleri yedek olarak gösterilmeye devam eder. Görev, gün ve rozet tamamlamaları uygulama içi `siyer:celebrate` olayıyla farklı yoğunluklarda kutlanır.
+Ramazan kandilleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, sürümü sabitlenmiş jsDelivr dağıtımıyla yüklenir. Paket yalnızca Ramazan'da yüklenir; erişilemezse yerel CSS kandilleri yedek olarak gösterilmeye devam eder.
+
+## Rozetler ve pekiştireç
+
+Rozetler `lib/badges.ts` içinde bir sayaç ve hedefle tanımlanır; ilerleme ve sıradaki rozet buradan hesaplanır. En az bir görevin tamamlandığı gün devam zincirine eklenir (`lib/streak.ts`). Zincir rozetleri en uzun zincire bakar, bu yüzden zincir kopunca kazanılmış rozet geri alınmaz. Övgü metinleri `lib/encouragement.ts` içinde hazır durur, dış servise bağlanmaz. Görev, gün ve rozet kutlamaları `siyer:celebrate` olayıyla uygulamanın kendi çiziminden gelir.
 
 ## İsteğe bağlı AI plan stratejisi
 
@@ -72,3 +76,5 @@ Plan oluşturma uç noktası önce kullanıcının Supabase oturumunu doğrular,
 ## Plan motoru
 
 Plan yıl boyu çalışır: her zaman 56 gün ileriye kurulur ve uygulama açıldıkça uzar. Hicrî günler `lib/hijri.ts` içinde Ümmü'l-Kurâ takviminden hesaplanır; `npm test` bunları yayımlanmış 2026–2027 dinî günler listesiyle karşılaştırır. Yeni yılın Diyanet listesi çıktığında bu testi genişlet. Üretim kuralları değişirse `PLAN_VERSION` değerini artır; kayıtlı planların geleceği bir sonraki açılışta yenilenir, geçmiş ve elle düzenlenen günler korunur.
+
+Saatli hiçbir görev dolu saatlere (ders, iş, diğer program, uyku) konmaz; yer yoksa görev o gün plana girmez. Bu kural `lib/planner.ts` içindeki `placeTasks` ile uygulanır ve Gemini'den bağımsızdır: Gemini yalnızca öncelik ve miktar önerir, gün ve saat seçmez. Plan varsayılan olarak hafiftir (`dayLimit`); final dönemi, sınav günü ve bir gün öncesi en fazla 10 dakikadır, finalden önceki yedi gün de hafifler (`examPhase`).

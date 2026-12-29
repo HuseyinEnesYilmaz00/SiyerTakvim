@@ -20,8 +20,8 @@ const steps = [
     icon: Calendar,
   },
   {
-    title: 'Rozetler ve seri',
-    detail: 'Görev, tamamlanan gün, devam zinciri ve günlük not hedeflerinden rozet kazanırsın. Yeni rozet kazandığında anında kutlama ekranı açılır.',
+    title: 'Rozetler ve devam zinciri',
+    detail: 'Günde tek bir görev bile zincirini sürdürür. Kazandığın rozetler hep sende kalır; sıradaki rozete ne kadar kaldığını burada görürsün.',
     section: 'profile' as Section,
     icon: Award,
   },

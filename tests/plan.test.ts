@@ -4,11 +4,13 @@ import { activityCatalog, fastingGoals, type Goal } from '../lib/activity-catalo
 import { addDays, dayOffset, hijriDate, hijriLabel, isRamadan, mondayOf, nextHijriMonthStart, ramadanStartFor, weekdayOf } from '../lib/hijri';
 import { specialDayFor } from '../lib/special-days';
 import {
-  lightenDay, makePlan, markEditedDays, mergePlan, PLAN_DAYS, PLAN_VERSION, planCoverageIssues, streakLength,
+  lightenDay, makePlan, markEditedDays, mergePlan, PLAN_DAYS, PLAN_VERSION, taskAmount, unplacedTitles,
   type Day, type Profile,
 } from '../lib/planner';
+import { busySpans, examPhase, overlaps, toMinutes, worshipWindow } from '../lib/availability';
 import { buildPlanningInput } from '../lib/planning-input';
 import { buildRuleStrategy } from '../lib/plan-strategy';
+import { streakLength } from '../lib/streak';
 import { weeklyAdaptation } from '../lib/weekly-adaptation';
 
 function profileWith(patch: Partial<Profile>): Profile {
@@ -60,7 +62,7 @@ test('plan yılın her gününde kurulabilir ve denetimden geçer', () => {
   for (let offset = 0; offset < 365; offset++) {
     const days = makePlan(profile, addDays('2026-12-29', offset));
     assert.equal(days.length, PLAN_DAYS);
-    assert.deepEqual(planCoverageIssues(profile, days), []);
+    assert.deepEqual(unplacedTitles(profile, days), []);
   }
 });
 
@@ -99,7 +101,7 @@ test('dolu saatler görevleri boş vakitlere ve boş günlere kaydırır', () =>
   const free = makePlan(profileWith({ goals: ['kitap'], period: 'sabah' }), '2027-01-04', 7);
   assert.ok(free.every(day => day.tasks[0].period === 'sabah'));
   const busy = makePlan(profileWith({ goals: ['kitap'], period: 'sabah', commitments: everyDay('07:00', '18:30') }), '2027-01-04', 7);
-  assert.ok(busy.every(day => day.tasks[0].period === 'aksam' && day.startTime === '18:30'));
+  assert.ok(busy.every(day => day.tasks[0].period === 'aksam' && day.tasks[0].startTime === '18:30'));
 
   const weekdaysFull = [1, 2, 3, 4, 5].map(weekday => ({ weekday, start: '07:30', end: '22:00' }));
   const weekly = makePlan(profileWith({ goals: ['sohbet'], commitments: weekdaysFull }), '2027-01-04', 7);
@@ -107,14 +109,14 @@ test('dolu saatler görevleri boş vakitlere ve boş günlere kaydırır', () =>
   assert.ok([0, 6].includes(weekdayOf(day.date)));
 });
 
-test('çok dolu günde miktar azalır, görev silinmez', () => {
+test('çok dolu günde plan küçülür ama boş kalmaz', () => {
   const goals: Goal[] = ['kuran', 'kitap', 'istigfar'];
   const targets = { kuran: { unit: 'pages' as const, amount: 10 }, kitap: { unit: 'pages' as const, amount: 20 } };
   const total = (days: Day[]) => days[0].tasks.reduce((sum, task) => sum + task.minutes, 0);
   const free = makePlan(profileWith({ goals, targets }), '2027-01-04', 1);
   const busy = makePlan(profileWith({ goals, targets, commitments: everyDay('07:30', '21:30') }), '2027-01-04', 1);
   assert.ok(total(busy) < total(free));
-  assert.equal(busy[0].tasks.length, 3);
+  assert.ok(busy[0].tasks.length >= 1);
 });
 
 test('final dönemindeki haftalık görev sınavsız güne konur', () => {
@@ -138,6 +140,21 @@ test('kusursuz kullanıcıda bile ibadet çoğalmaz ve hedef aşılmaz', () => {
         const ceiling = intention === 'gelistir' && ['kuran', 'istigfar'].includes(task.goal) ? 1.5 : 1;
         assert.ok(task.targetAmount! <= target.amount * ceiling, `${intention} ${today} ${task.goal} ${task.targetAmount}`);
       }
+    }
+    const last = days.find(day => day.date === addDays('2027-01-04', 199))!;
+    assert.ok(last.tasks.filter(task => task.period !== 'gun_boyu').length <= 5);
+  }
+});
+
+test('tek hedefi olan kusursuz kullanıcı hedefine ulaşır', () => {
+  for (const intention of ['basla', 'devam', 'gelistir'] as const) {
+    let profile = profileWith({ intention, currentRoutine: 'yeni', goals: ['istigfar'], rampStart: '2027-01-04' });
+    let days = makePlan(profile, '2027-01-04');
+    for (let offset = 0; offset < 200; offset++) {
+      const today = addDays('2027-01-04', offset);
+      const adapted = weeklyAdaptation(profile, days, today);
+      if (adapted) ({ profile, days } = adapted);
+      days = complete(days, date => date === today);
     }
     const last = days.find(day => day.date === addDays('2027-01-04', 199))!;
     assert.equal(last.tasks.find(task => task.goal === 'istigfar')!.targetAmount, intention === 'gelistir' ? 150 : 100);
@@ -227,4 +244,94 @@ test('eski motorla kaydedilmiş plan bir kez yenilenir', () => {
 test('seri yıl sınırlarına takılmaz', () => {
   const days = complete(makePlan(profileWith({}), '2027-03-01', 40), () => true);
   assert.equal(streakLength(days, '2027-04-09'), 40);
+});
+
+/** Saatli görevler dolu saate değmez; saati gösterilmeyen nafileler de dolu saate denk gelmez. */
+function assertOutsideBusy(profile: Profile, days: Day[]) {
+  for (const day of days) {
+    const busy = busySpans(profile, day.date);
+    for (const task of day.tasks) {
+      if (task.startTime) {
+        const start = toMinutes(task.startTime);
+        assert.ok(!overlaps(busy, [start, start + task.minutes]), `${day.date} ${task.goal} ${task.startTime}`);
+      } else if (task.goal === 'evvabin' || task.goal === 'teheccud') {
+        assert.ok(!overlaps(busy, worshipWindow(task.goal, day.date)!), `${day.date} ${task.goal}`);
+      } else {
+        assert.ok(['farz_namaz', 'su', 'duha', 'erken_yatma', ...fastingGoals].includes(task.goal), `${task.goal} saatsiz`);
+      }
+    }
+  }
+}
+
+test('salı 17–19 doluysa o saatlere hiçbir görev konmaz', () => {
+  const goals = (Object.keys(activityCatalog) as Goal[]).filter(goal => goal !== 'ramazan_orucu');
+  const commitments = [{ weekday: 2, start: '17:00', end: '19:00' }];
+  for (const period of ['sabah', 'ogle', 'aksam', 'esnek'] as const) {
+    const profile = profileWith({ goals, period, commitments });
+    const days = makePlan(profile, '2027-01-04', 365);
+    assertOutsideBusy(profile, days);
+    assert.ok(days.some(day => weekdayOf(day.date) === 2 && day.tasks.some(task => task.startTime)));
+  }
+});
+
+test('rastgele dolu saatlerde ve her Gemini önerisinde de dolu saatlere görev konmaz', () => {
+  let seed = 7;
+  const random = (limit: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % limit; };
+  const clock = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+  const all = (Object.keys(activityCatalog) as Goal[]).filter(goal => goal !== 'ramazan_orucu');
+  for (let run = 0; run < 150; run++) {
+    const blocks = () => Array.from({ length: random(8) }, () => {
+      const start = random(1300); return { weekday: random(7), start: clock(start), end: clock(Math.min(1439, start + 15 + random(500))) };
+    });
+    const goals = all.filter(() => random(2));
+    const profile = profileWith({
+      role: 'ikisi', goals, classes: blocks(), workHours: blocks(), commitments: blocks(),
+      sleepTime: clock(random(1440)), wakeTime: clock(300 + random(300)),
+      intention: (['basla', 'devam', 'gelistir'] as const)[random(3)],
+      habits: [{ id: 'h', title: 'Yürüyüş', pauseInMode: false, target: { unit: 'minutes', amount: 5 + random(60), frequencyPerWeek: 1 + random(7) } }],
+    });
+    profile.strategy = { source: 'ai', summary: '', activities: goals.map(id => ({
+      id, priority: 1 + random(100), startingPercent: 1, weeklyIncreasePercent: 0.25,
+    })) };
+    const days = makePlan(profile, addDays('2027-01-01', random(365)), 28);
+    assertOutsideBusy(profile, days);
+    const lightened = lightenDay(profile, days, days[0].date);
+    if (lightened) assertOutsideBusy(profile, lightened);
+  }
+});
+
+test('plan varsayılan olarak hafiftir', () => {
+  const goals: Goal[] = ['farz_namaz', 'kuran', 'kitap', 'vakia', 'mulk', 'delail', 'istigfar', 'su', 'tefsir', 'sohbet', 'egzersiz', 'duha'];
+  const days = makePlan(profileWith({ goals }), '2027-01-04');
+  const countable = (day: Day) => day.tasks.filter(task => task.period !== 'gun_boyu');
+  for (const day of days) assert.ok(countable(day).length <= 5, `${day.date} ${countable(day).length}`);
+  const average = days.reduce((sum, day) => sum + countable(day).reduce((total, task) => total + task.minutes, 0), 0) / days.length;
+  assert.ok(average <= 40, String(average));
+  // Sıra paylaşılsa da seçilen hiçbir hedef unutulmaz.
+  assert.deepEqual(unplacedTitles(profileWith({ goals }), days), []);
+});
+
+test('akademik takvim sınav günlerini ve final dönemini boşaltır', () => {
+  const goals: Goal[] = ['farz_namaz', 'kuran', 'kitap', 'vakia', 'mulk', 'sohbet', 'egzersiz', 'kehf'];
+  const profile = profileWith({
+    role: 'ogrenci', goals, examDates: ['2027-03-24'], finalsStart: '2027-01-11', finalsEnd: '2027-01-22', termEnd: '2027-01-22',
+    classes: [{ weekday: 1, start: '09:00', end: '17:00' }],
+  });
+  const days = makePlan(profile, '2026-12-28', 100);
+  for (const date of ['2027-01-10', '2027-01-11', '2027-01-22', '2027-03-23', '2027-03-24']) assert.equal(examPhase(profile, date), 'exam', date);
+  assert.equal(examPhase(profile, '2027-01-05'), 'prep');
+  assert.equal(examPhase(profile, '2027-01-23'), undefined);
+  const load = (day: Day) => day.tasks.filter(task => task.period !== 'gun_boyu').reduce((sum, task) => sum + task.minutes, 0);
+  for (const day of days.filter(item => examPhase(profile, item.date) === 'exam')) {
+    assert.ok(load(day) <= 10, `${day.date} ${load(day)}`);
+    assert.ok(!day.tasks.some(task => ['sohbet', 'egzersiz', 'kehf'].includes(task.goal)));
+    assert.ok(goalsOn(day).includes('farz_namaz'));
+  }
+  assert.ok(busySpans(profile, '2027-01-18').length && !busySpans(profile, '2027-01-25').length);
+  assert.ok(days.filter(day => day.date >= '2027-01-25' && day.date <= '2027-01-31').some(day => goalsOn(day).includes('sohbet')));
+});
+
+test('önerilen saat görev satırında görünür', () => {
+  const [day] = makePlan(profileWith({ goals: ['kitap'], period: 'aksam' }), '2027-01-04', 1);
+  assert.match(taskAmount(day.tasks[0]), /^18:00 · /);
 });

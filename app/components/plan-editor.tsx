@@ -13,12 +13,22 @@ function escapeIcs(value: string) {
   return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 }
 
+function icsInstant(date: string, time: string, plusMinutes: number) {
+  const instant = new Date(new Date(`${date}T${time}:00+03:00`).getTime() + plusMinutes * 60_000);
+  return instant.toISOString().replace(/[-:]|\.\d{3}/g, '');
+}
+
 function exportCalendar(days: Day[]) {
   const events = days.flatMap(day => day.tasks.map(task => [
     'BEGIN:VEVENT',
     `UID:${escapeIcs(task.id)}@siyer-takvim`,
-    `DTSTART;VALUE=DATE:${day.date.replaceAll('-', '')}`,
-    `DTEND;VALUE=DATE:${addDays(day.date, 1).replaceAll('-', '')}`,
+    ...(task.startTime ? [
+      `DTSTART:${icsInstant(day.date, task.startTime, 0)}`,
+      `DTEND:${icsInstant(day.date, task.startTime, task.minutes)}`,
+    ] : [
+      `DTSTART;VALUE=DATE:${day.date.replaceAll('-', '')}`,
+      `DTEND;VALUE=DATE:${addDays(day.date, 1).replaceAll('-', '')}`,
+    ]),
     `SUMMARY:${escapeIcs(taskTitle(task))}`,
     `DESCRIPTION:${escapeIcs(`Tahmini süre: ${task.minutes} dakika`)}`,
     'END:VEVENT',
@@ -57,7 +67,9 @@ export function PlanEditor({
   function updateTask(date: string, id: string, patch: Partial<Task>) {
     setDraft(current => current.map(day => day.date === date ? {
       ...day,
-      tasks: day.tasks.map(task => task.id === id ? { ...task, ...patch } : task),
+      tasks: day.tasks.map(task => task.id === id
+        // Zamanı ya da süresi değişen görevin önerilen saati artık geçerli değildir.
+        ? { ...task, ...('period' in patch || 'minutes' in patch ? { startTime: undefined } : {}), ...patch } : task),
     } : day));
   }
 
@@ -67,7 +79,7 @@ export function PlanEditor({
       const task = current.find(day => day.date === from)?.tasks.find(item => item.id === id);
       if (!task) return current;
       return current.map(day => day.date === from ? { ...day, tasks: day.tasks.filter(item => item.id !== id) } :
-        day.date === to ? { ...day, tasks: [...day.tasks, { ...task, id: `${to}-manual-${crypto.randomUUID()}` }] } : day);
+        day.date === to ? { ...day, tasks: [...day.tasks, { ...task, startTime: undefined, id: `${to}-manual-${crypto.randomUUID()}` }] } : day);
     });
   }
 
