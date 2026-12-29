@@ -4,7 +4,8 @@ export type PlanningInput = ReturnType<typeof buildPlanningInput>;
 
 /**
  * AI planlama servisine gidebilecek alanların tek izin listesidir.
- * Bu nesneye hitap adı, e-posta, Supabase kullanıcı kimliği veya auth verisi eklenmez.
+ * Bu nesneye hitap adı, e-posta, cinsiyet, Seri Koruma Modu bilgisi, Google Takvim etkinliği,
+ * Supabase kullanıcı kimliği veya auth verisi eklenmez. Liste değişirse /gizlilik sayfasını da güncelle.
  */
 export function buildPlanningInput(profile: Profile) {
   return {
@@ -38,7 +39,6 @@ export function buildPlanningInput(profile: Profile) {
     customActivities: (profile.habits ?? []).map(habit => ({
       title: habit.title,
       target: habit.target,
-      pauseInCycleMode: habit.pauseInMode,
     })),
   };
 }

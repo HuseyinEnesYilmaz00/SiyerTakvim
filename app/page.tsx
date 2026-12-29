@@ -49,6 +49,9 @@ import { weeklyAdaptation, weeklyReviewMessage } from '@/lib/weekly-adaptation';
 import { newlyEarnedBadges } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
 import { gecisProps, glass } from '@/lib/glass';
+import { CONSENT_VERSION } from '@/lib/consent';
+import { ConsentGate, type ConsentAccess } from './components/consent';
+import { PrivacySettings } from './components/privacy-settings';
 import { Onboarding, pendingKey, type Registration } from './components/onboarding';
 import { examPhase, toMinutes } from '@/lib/availability';
 import { AcademicCalendar, type AcademicFields } from './components/academic-fields';
@@ -740,10 +743,14 @@ function Account() {
     setMessage('');
     try {
       const result = await supabase.auth.signUp({
-        ...credentials,
+        email: credentials.email,
+        password: credentials.password,
         options: {
           emailRedirectTo: window.location.origin,
-          data: { display_name: profile.displayName, pending_profile: profile },
+          data: {
+            display_name: profile.displayName, pending_profile: profile,
+            consent: { version: CONSENT_VERSION, ai: credentials.ai },
+          },
         },
       });
       if (result.error || !result.data.user) {
@@ -950,12 +957,15 @@ function Account() {
             )}
           </div>
         </form>
+        <p className="mt-10 text-center text-sm">
+          <a href="/gizlilik" className="inline-flex items-center min-h-11 text-muted-foreground underline underline-offset-4 hover:text-primary">Gizlilik ve verilerin</a>
+        </p>
       </div>
     </main>
   );
 }
 
-function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+function JourneyScreen({ user, onSignOut, consent }: { user: User; onSignOut: () => void; consent: ConsentAccess }) {
   const [journey, setJourney] = useState<Journey | null>();
   const [view, setView] = useState<View>('day');
   const [draft, setDraft] = useState<Draft>();
@@ -1318,6 +1328,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                 email={user.email}
                 days={journey?.days ?? []}
                 onSignOut={onSignOut}
+                privacy={<PrivacySettings user={user} consent={consent} />}
                 planActions={journey ? {
                   saving,
                   onEdit: () => setView('editor'),
@@ -1536,21 +1547,20 @@ export default function Home() {
   }
 
   if (user) {
+    const signOut = async () => {
+      const result = await supabase!.auth.signOut();
+      if (result.error) {
+        setNotice('Çıkış yapılamadı. Tekrar dene.');
+        toast.error('Çıkış yapılamadı. Tekrar dene.');
+      } else {
+        setRecovering(false);
+        setNotice('');
+      }
+    };
     return (
-      <JourneyScreen
-        key={user.id}
-        user={user}
-        onSignOut={async () => {
-          const result = await supabase!.auth.signOut();
-          if (result.error) {
-            setNotice('Çıkış yapılamadı. Tekrar dene.');
-            toast.error('Çıkış yapılamadı. Tekrar dene.');
-          } else {
-            setRecovering(false);
-            setNotice('');
-          }
-        }}
-      />
+      <ConsentGate key={user.id} user={user} onSignOut={signOut}>
+        {(consent) => <JourneyScreen user={user} onSignOut={signOut} consent={consent} />}
+      </ConsentGate>
     );
   }
 

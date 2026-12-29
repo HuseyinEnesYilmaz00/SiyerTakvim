@@ -6,6 +6,8 @@ import { LocateFixed, MoonStar } from 'lucide-react';
 import { glass } from '@/lib/glass';
 
 type StoredLocation = { lat: number; lon: number };
+/** Yaklaşık 1 km; vakit hesabına yeter, tam konum cihazdan çıkmaz. */
+const coarse = (value: number) => Number(value.toFixed(2));
 type Times = { imsak: string; aksam: string; timezone?: string };
 const locationKey = 'siyer-prayer-location-v1';
 
@@ -18,7 +20,7 @@ export function ImsakiyeCard({ date }: { date: string }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(locationKey) ?? 'null');
-      if (Number.isFinite(saved?.lat) && Number.isFinite(saved?.lon)) setLocation(saved);
+      if (Number.isFinite(saved?.lat) && Number.isFinite(saved?.lon)) setLocation({ lat: coarse(saved.lat), lon: coarse(saved.lon) });
     } catch { /* Konum tekrar istenir. */ }
   }, []);
 
@@ -41,7 +43,7 @@ export function ImsakiyeCard({ date }: { date: string }) {
     if (!navigator.geolocation) { setError('Bu cihaz konum bilgisini desteklemiyor.'); return; }
     setLoading(true);
     navigator.geolocation.getCurrentPosition(position => {
-      const next = { lat: Number(position.coords.latitude.toFixed(4)), lon: Number(position.coords.longitude.toFixed(4)) };
+      const next = { lat: coarse(position.coords.latitude), lon: coarse(position.coords.longitude) };
       localStorage.setItem(locationKey, JSON.stringify(next));
       setLocation(next);
     }, () => { setLoading(false); setError('Konum izni verilmedi. Tarayıcı ayarlarından açabilirsin.'); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 86_400_000 });

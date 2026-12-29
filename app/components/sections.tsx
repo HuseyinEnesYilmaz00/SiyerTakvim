@@ -116,7 +116,10 @@ export function Profile({
   cycleMode,
   planActions,
   children,
+  privacy,
 }: {
+  /** Sayfanın en altındaki gizlilik ve hesap silme bölümü. */
+  privacy?: ReactNode;
   /** Bildirimlerin üstünde yer alan ek ayarlar. */
   children?: ReactNode;
   cycleMode?: { active: boolean; saving: boolean; onChange: (active: boolean) => void };
@@ -246,6 +249,7 @@ export function Profile({
       {/* Geri Bildirim */}
       <GeriBildirimKarti />
 
+      {privacy}
     </section>
   );
 }

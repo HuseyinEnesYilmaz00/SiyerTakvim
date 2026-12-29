@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { activityCatalog, type ActivityTarget, type Goal, type TargetUnit } from '@/lib/activity-catalog';
+import { consentState, readConsents } from '@/lib/consent';
 import { buildPlanningInput } from '@/lib/planning-input';
 import { buildRuleStrategy, normalizeAiStrategy, planStrategyJsonSchema } from '@/lib/plan-strategy';
 import type { Profile, TimeBlock } from '@/lib/planner';
@@ -125,6 +126,11 @@ export async function POST(request: Request) {
   if (!profile) return Response.json({ error: 'Planlama verisi geçersiz.' }, { status: 400 });
   const input = buildPlanningInput(profile);
   const fallback = buildRuleStrategy(input);
+  // Gemini'ye yalnızca açık rızayla gidilir. Google'ın şartları 18 yaş altına izin vermediği için lise öğrencilerinde hiç kullanılmaz.
+  const consented = profile.education !== 'lise' && await readConsents(createClient(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } },
+  })).then(rows => consentState(rows).ai).catch(() => false);
+  if (!consented) return Response.json({ strategy: fallback, usedAi: false });
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
   if (!apiKey || !model) return Response.json({ strategy: fallback, usedAi: false });

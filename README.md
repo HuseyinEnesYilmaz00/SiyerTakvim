@@ -67,7 +67,17 @@ Ramazan kandilleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, sürümü s
 
 Rozetler `lib/badges.ts` içinde bir sayaç ve hedefle tanımlanır; ilerleme ve sıradaki rozet buradan hesaplanır. En az bir görevin tamamlandığı gün devam zincirine eklenir (`lib/streak.ts`). Zincir rozetleri en uzun zincire bakar, bu yüzden zincir kopunca kazanılmış rozet geri alınmaz. Övgü metinleri `lib/encouragement.ts` içinde hazır durur, dış servise bağlanmaz. Görev, gün ve rozet kutlamaları `siyer:celebrate` olayıyla uygulamanın kendi çiziminden gelir.
 
+## Gizlilik, rıza ve hesap silme
+
+`/gizlilik` sayfası herkese açıktır. Uygulamanın sakladığı veya paylaştığı bir şey değişirse sayfayı güncelle; anlam değişiyorsa `lib/consent.ts` içindeki `CONSENT_VERSION` değerini artır, herkese yeniden sorulur. Veri sorumlusunun adı ve e-postası `lib/privacy.ts` içindedir.
+
+Aydınlatma teyidi ve iki açık rıza `consents` tablosuna yazılır (`202612291710_consents.sql`). Satırlar değiştirilmez; geçerli olan en son satırdır. Yeni kullanıcı kayıtta, mevcut kullanıcı ilk açılışta yanıtlar (`ConsentGate`). Yapay zekâ rızası isteğe bağlıdır ve `/api/plan-strategy` içinde ayrıca denetlenir.
+
+Hesap silme `DELETE /api/account` ile yapılır, son beş dakikada girilmiş şifre ister ve `SUPABASE_SERVICE_ROLE_KEY` gerektirir. Kullanıcıya bağlı her tablo `references auth.users(id) on delete cascade` kullanmalıdır; `npm test` bunu denetler.
+
 ## İsteğe bağlı AI plan stratejisi
+
+Gemini yalnızca kullanıcının açık rızasıyla ve lise öğrencileri dışında kullanılır; Gemini API şartları 18 yaş altına izin vermez.
 
 Plan oluşturma uç noktası önce kullanıcının Supabase oturumunu doğrular, ardından profilden yalnızca planlama için izin verilen alanları çıkarır. Hitap adı, e-posta ve kullanıcı kimliği dış servise gönderilmez.
 
