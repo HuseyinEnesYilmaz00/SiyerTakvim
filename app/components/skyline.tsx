@@ -136,7 +136,7 @@ const drawings: Record<Exclude<SkylineName, 'yok'>, () => ReactNode> = { istanbu
 export function SkylineArt({ name, crop, className = '' }: { name: Exclude<SkylineName, 'yok'>; crop?: boolean; className?: string }) {
   const Drawing = drawings[name];
   return (
-    <svg className={`skyline ${className}`} viewBox={crop ? { istanbul: '440 24 320 136', medine: '600 24 320 136', aksa: '560 24 320 136' }[name] : '0 0 1440 160'} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <svg className={`skyline ${className}`} viewBox={crop ? { istanbul: '690 24 320 136', medine: '600 24 320 136', aksa: '560 24 320 136' }[name] : '0 0 1440 160'} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <Drawing />
     </svg>
   );
