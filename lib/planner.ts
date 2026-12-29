@@ -2,6 +2,9 @@ import {
   activityCatalog, fastingGoals, targetUnitLabels,
   type ActivityDefinition, type ActivityTarget, type Goal, type TargetUnit,
 } from './activity-catalog';
+import {
+  busySpans, examPhase, freeSpans, overlaps, spanMinutes, toClock, toMinutes, within, worshipWindow, type Span,
+} from './availability';
 import { addDays, dateKey, dayOffset, hijriDate, isRamadan, mondayOf, voluntaryFastAllowed, weekdayOf } from './hijri';
 
 export const catalog: Record<Goal, ActivityDefinition> = activityCatalog;
@@ -76,6 +79,8 @@ export type Task = {
   targetAmount?: number;
   targetUnit?: TargetUnit;
   targetTime?: string;
+  /** Dolu saatlerin dışında önerilen başlangıç saati. */
+  startTime?: string;
   pauseInMode?: boolean;
   period?: 'sabah' | 'ogle' | 'aksam' | 'gece' | 'gun_boyu';
   loadPoints?: number;
@@ -98,58 +103,31 @@ export type Day = {
   };
 };
 /** Plan motoru değiştiğinde artır: kayıtlı planların geleceği bir kez yeniden kurulur. */
-export const PLAN_VERSION = 2;
+export const PLAN_VERSION = 3;
 /** Plan her zaman bu kadar gün ileriye kurulur ve haftalar geçtikçe uzar. */
 export const PLAN_DAYS = 56;
 
-type Span = readonly [number, number];
 type SlotPeriod = 'sabah' | 'ogle' | 'aksam' | 'gece';
 const dayPeriods = ['sabah', 'ogle', 'aksam'] as const;
-const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
-
-function blocksOn(profile: Profile, date: string) {
-  const student = profile.role === 'ogrenci' || profile.role === 'ikisi';
-  const worker = profile.role === 'calisan' || profile.role === 'ikisi';
-  const classes = student && (!profile.termEnd || date <= profile.termEnd) ? profile.classes ?? [] : [];
-  const work = worker ? profile.workHours ?? [] : [];
-  const weekday = weekdayOf(date);
-  return [...classes, ...work, ...(profile.commitments ?? [])].filter(block => block.weekday === weekday);
-}
-
-/** Uyanık olunan saatlerden dolu blokları çıkarır; çakışan bloklar iki kez sayılmaz. */
-function freeSpans(profile: Profile, date: string): Span[] {
-  const wake = toMinutes(profile.wakeTime || '07:30');
-  const sleep = toMinutes(profile.sleepTime || '23:30');
-  const end = sleep <= wake ? sleep + 1440 : sleep;
-  const spans: Span[] = [];
-  let cursor = wake;
-  for (const block of blocksOn(profile, date).sort((a, b) => a.start.localeCompare(b.start))) {
-    const from = toMinutes(block.start);
-    if (from > cursor) spans.push([cursor, Math.min(from, end)]);
-    cursor = Math.max(cursor, toMinutes(block.end));
-  }
-  if (cursor < end) spans.push([cursor, end]);
-  return spans;
-}
-
 const periodWindows: Record<SlotPeriod, Span> = {
-  sabah: [0, 720], ogle: [720, 1080], aksam: [1080, 1320], gece: [1320, 2880],
+  sabah: [0, 720], ogle: [720, 1080], aksam: [1080, 1320], gece: [1320, 1440],
 };
-const within = (spans: Span[], [start, end]: Span) => spans
-  .map(([from, to]): Span => [Math.max(from, start), Math.min(to, end)])
-  .filter(([from, to]) => to > from);
-const spanMinutes = (spans: Span[]) => spans.reduce((total, [from, to]) => total + to - from, 0);
 
-/** Boş zamanın yaklaşık yedide biri plana ayrılır; namaz vakitleri ve oruç bu sınıra girmez. */
-const dayCapacity = (freeMinutes: number) => clamp(Math.round(freeMinutes * 0.15), 20, 150);
+/** Vakte yayılan ya da gün boyu süren öğeler saat bloğu istemez. */
+const allDay = (goal: Task['goal']) => goal === 'farz_namaz' || goal === 'su' || fastingGoals.includes(goal);
 
-function isHeavyDay(profile: Profile, date: string) {
-  const student = profile.role === 'ogrenci' || profile.role === 'ikisi';
-  const examDate = student && profile.examDates?.includes(date);
-  const finals = student && profile.finalsStart && profile.finalsEnd &&
-    date >= profile.finalsStart && date <= profile.finalsEnd;
-  return Boolean(examDate || finals || profile.exam || profile.busyDays?.includes(weekdayOf(date)));
+/**
+ * Planın bilinçli olarak hafif tutulan günlük sınırı. Kullanıcı çok hedef seçse bile
+ * görevler günlere bölünür; sınav günlerinde yalnızca küçük bir iz kalır.
+ */
+function dayLimit(profile: Profile, date: string, level: number) {
+  const phase = examPhase(profile, date);
+  if (phase === 'exam') return { minutes: 10, tasks: 2 };
+  const base = profile.intention === 'gelistir' ? 40 : profile.intention === 'basla' ? 20 : 30;
+  const free = spanMinutes(freeSpans(profile, date));
+  const minutes = Math.min(base * (1 + Math.min(10, level) * 0.05), Math.max(10, free * 0.06));
+  return phase === 'prep' ? { minutes: minutes * 0.6, tasks: 3 } : { minutes, tasks: 4 };
 }
 
 type PlanItem = { key: string; goal: Goal | 'habit'; habit?: Habit; target: ActivityTarget; index: number };
@@ -206,25 +184,33 @@ function itemMinutes(item: PlanItem, amount = item.target.amount) {
   return Math.max(1, Math.round(estimatedMinutes * ratio));
 }
 
+/** Öğe, başka görev yokken bu günün boş saatlerine sığıyor mu? */
+function fitsDay(profile: Profile, item: PlanItem, date: string) {
+  if (examPhase(profile, date) === 'exam') return false;
+  return minuteSteps(item).some(amount =>
+    placeTasks(profile, date, [buildTask(item, date, amount)]).length > 0);
+}
+
 /**
- * Haftalık öğeleri pazartesi–pazar haftasına dağıtır. Her öğe tam istenen sayıda güne düşer;
- * boş, sınavsız ve daha az yüklü günler seçilir, seçilen günler haftaya yayılır.
+ * Haftalık öğeleri pazartesi–pazar haftasına dağıtır. Sınav günleri ve boşluğu olmayan günler
+ * hiç kullanılmaz; kalan günlerden boş ve az yüklü olanlar, haftaya yayılacak biçimde seçilir.
  */
 function weekPlacement(profile: Profile, items: PlanItem[], monday: string) {
   const dates = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
-  const cost = dates.map(date => {
-    const daily = items.filter(item => scheduledOn(item, date) && !fastingGoals.includes(item.goal) && item.goal !== 'farz_namaz');
-    return daily.reduce((total, item) => total + itemMinutes(item), 0) +
-      Math.max(0, 960 - spanMinutes(freeSpans(profile, date))) / 6 + (isHeavyDay(profile, date) ? 60 : 0);
-  });
+  const cost = dates.map(date =>
+    items.filter(item => !allDay(item.goal) && item.goal !== 'habit' && catalog[item.goal].cadence !== 'daily' && scheduledOn(item, date))
+      .reduce((total, item) => total + itemMinutes(item) + 20, 0) +
+    Math.max(0, 960 - spanMinutes(freeSpans(profile, date))) / 6 + (examPhase(profile, date) ? 60 : 0));
   const placement = new Map<string, Set<string>>();
   const weekly = items.filter(item => weeklyFrequency(item) !== undefined)
     .sort((a, b) => itemMinutes(b) - itemMinutes(a) || a.index - b.index);
   for (const item of weekly) {
-    const frequency = weeklyFrequency(item)!;
+    const open = dates.map(date => fitsDay(profile, item, date));
+    const frequency = Math.min(weeklyFrequency(item)!, open.filter(Boolean).length);
     let best: number[] = [];
     let bestScore = Infinity;
-    for (const days of combinations(frequency)) {
+    for (const days of frequency ? combinations(frequency) : []) {
+      if (!days.every(day => open[day])) continue;
       const spacing = days.reduce((total, day, index) => {
         const gap = (index + 1 < days.length ? days[index + 1] : days[0] + 7) - day;
         return total + (gap - 7 / frequency) ** 2;
@@ -232,7 +218,7 @@ function weekPlacement(profile: Profile, items: PlanItem[], monday: string) {
       const score = days.reduce((total, day) => total + cost[day], 0) + spacing * 6;
       if (score < bestScore - 1e-9) { best = days; bestScore = score; }
     }
-    for (const day of best) cost[day] += itemMinutes(item);
+    for (const day of best) cost[day] += itemMinutes(item) + 20;
     placement.set(item.key, new Set(best.map(day => dates[day])));
   }
   return placement;
@@ -244,100 +230,158 @@ function targetCeiling(profile: Profile, unit: TargetUnit) {
   return profile.intention === 'gelistir' && unit !== 'glasses' ? 1.5 : 1;
 }
 
+const isScalable = (item: PlanItem) =>
+  item.goal !== 'habit' && scalableUnits.has(item.target.unit) && item.target.unit !== 'glasses' && Boolean(item.target.amount);
+/** Yer darsa miktar yarıya, sonra dörtte bire iner; bölünemeyen öğe olduğu gibi denenir. */
+const minuteSteps = (item: PlanItem, amount = item.target.amount) => isScalable(item) && amount
+  ? [amount, amount / 2, amount / 4] : [amount];
+
+function buildTask(item: PlanItem, date: string, amount: number | undefined): Task {
+  const rounded = amount === undefined ? undefined : Math.max(1, Math.round(amount));
+  // "86 istiğfar" yerine 80; kullanıcının kendi hedefi ise olduğu gibi kalır.
+  const targetAmount = rounded !== undefined && item.target.unit === 'count' && rounded >= 20 && rounded !== item.target.amount
+    ? Math.floor(rounded / 10) * 10 : rounded;
+  const minutes = itemMinutes(item, targetAmount);
+  const definition = item.goal === 'habit' ? undefined : catalog[item.goal];
+  return {
+    id: `${date}-${item.key}`, goal: item.goal, ...(item.habit ? { title: item.habit.title } : {}),
+    minutes, targetAmount, targetUnit: item.target.unit, targetTime: item.target.time,
+    loadPoints: Math.round(minutes * (definition?.loadWeight ?? 0.8) * 10) / 10,
+    ...(item.goal === 'kuran' && item.target.unit === 'pages' ? { pages: targetAmount } : {}),
+    pauseInMode: definition ? definition.pauseInCycleMode : Boolean(item.habit?.pauseInMode), done: false,
+  };
+}
+
+/**
+ * Görevlere dolu saatlerin dışında yer bulur. Boş yer bulunamayan görev sonuçta yer almaz;
+ * hiçbir görev dolu bir saate konmaz.
+ */
+export function placeTasks(profile: Profile, date: string, tasks: Task[]): Task[] {
+  const busy = busySpans(profile, date);
+  let open = freeSpans(profile, date);
+  const reserve = ([start, end]: Span) => {
+    // Görevler arasında kısa bir nefes payı bırakılır.
+    open = open.flatMap(([from, to]): Span[] => [[from, Math.min(to, start - 5)], [Math.max(from, end + 5), to]])
+      .filter(([from, to]) => to > from);
+  };
+  const earliest = (window: Span, minutes: number) => {
+    for (const [from, to] of within(open, window)) {
+      const start = Math.ceil(from / 5) * 5;
+      if (start + minutes <= to) return start;
+    }
+    return undefined;
+  };
+
+  return tasks.flatMap((task): Task[] => {
+    const definition = task.goal === 'habit' ? undefined : catalog[task.goal as Goal];
+    if (allDay(task.goal)) return [{ ...task, period: 'gun_boyu' }];
+    if (task.goal === 'erken_yatma') {
+      const bedtime = toMinutes(task.targetTime ?? '23:00');
+      return overlaps(busy, [bedtime, bedtime + 1]) ? [] : [{ ...task, period: 'gece' }];
+    }
+    if (task.goal === 'duha') {
+      const window = worshipWindow('duha', date)!;
+      const start = earliest(window, task.minutes);
+      if (start === undefined) return [];
+      reserve([start, start + task.minutes]);
+      return [{ ...task, period: 'sabah' }];
+    }
+    if (task.goal === 'evvabin' || task.goal === 'teheccud') {
+      // Vakit yaklaşık bilindiği için aralığa değen her dolu saat, o günü elemeye yeter.
+      const window = worshipWindow(task.goal, date)!;
+      return overlaps(busy, window) ? [] : [{ ...task, period: task.goal === 'evvabin' ? 'aksam' : 'gece' }];
+    }
+    if (task.goal === 'mulk') {
+      const last = within(open, [1080, 1440]).reverse().find(([from, to]) => to - from >= task.minutes);
+      if (!last) return [];
+      const start = Math.max(last[0], Math.floor((last[1] - task.minutes) / 5) * 5);
+      reserve([start, start + task.minutes]);
+      return [{ ...task, period: 'gece', startTime: toClock(start) }];
+    }
+    const preferred = definition?.preferredPeriod ?? 'esnek';
+    const wish = task.period && task.period !== 'gun_boyu' ? task.period : preferred !== 'esnek' ? preferred : profile.period;
+    const order = [...(wish === 'esnek' ? [] : [wish]), ...dayPeriods.filter(period => period !== wish)];
+    for (const period of order) {
+      const start = earliest(periodWindows[period], task.minutes);
+      if (start === undefined) continue;
+      reserve([start, start + task.minutes]);
+      return [{ ...task, period, startTime: toClock(start) }];
+    }
+    return [];
+  });
+}
+
 export function makePlan(profile: Profile, start = dateKey(new Date()), length = PLAN_DAYS): Day[] {
   const rampStart = profile.rampStart ?? start;
   const items = planItems(profile);
   const strategies = new Map(profile.strategy?.activities.map(item => [item.id as string, item]) ?? []);
   const load = clamp(profile.adaptiveLoad ?? 1, 0.6, 1);
   const weeks = new Map<string, Map<string, Set<string>>>();
+  const priority = (item: PlanItem) => strategies.get(item.key)?.priority ?? (item.goal === 'habit' ? 0 : 50);
+  const daily = items.filter(item => item.goal !== 'habit' && catalog[item.goal].cadence === 'daily' && !allDay(item.goal))
+    .sort((a, b) => priority(b) - priority(a) || a.index - b.index);
 
   return Array.from({ length: Math.max(0, length) }, (_, offset): Day => {
     const date = addDays(start, offset);
     const monday = mondayOf(date);
     if (!weeks.has(monday)) weeks.set(monday, weekPlacement(profile, items, monday));
     const placement = weeks.get(monday)!;
-    const heavy = isHeavyDay(profile, date);
     const level = Math.floor(Math.max(0, dayOffset(date, rampStart)) / 7);
-    const free = freeSpans(profile, date);
+    const limit = dayLimit(profile, date, level);
+    const exam = examPhase(profile, date) === 'exam';
 
-    const today = items
-      .filter(item => placement.get(item.key)?.has(date) ?? scheduledOn(item, date))
-      .sort((a, b) => (strategies.get(b.key)?.priority ?? (b.goal === 'habit' ? 0 : 50)) -
-        (strategies.get(a.key)?.priority ?? (a.goal === 'habit' ? 0 : 50)) || a.index - b.index);
-
-    const drafts = today.map(item => {
+    const amountFor = (item: PlanItem) => {
       const { unit, amount } = item.target;
-      const scalable = item.goal !== 'habit' && scalableUnits.has(unit) && Boolean(amount);
+      if (!amount || item.goal === 'habit' || !scalableUnits.has(unit)) return amount;
       const strategy = strategies.get(item.key);
       const ramp = strategy ? strategy.startingPercent + strategy.weeklyIncreasePercent * level : 1;
-      const wanted = scalable
-        ? amount! * Math.min(targetCeiling(profile, unit), ramp) * load * (heavy && unit !== 'glasses' ? 0.75 : 1)
-        : amount;
-      return { item, scalable, wanted };
-    });
-
-    // Yer değiştirebilen miktarlar günün boş zamanına sığacak kadar küçültülür, hiç silinmez.
-    const counted = drafts.filter(({ item }) => !fastingGoals.includes(item.goal) && item.goal !== 'farz_namaz');
-    const minutesOf = (entries: typeof drafts) => entries.reduce((total, { item, wanted }) => total + itemMinutes(item, wanted), 0);
-    const flexible = counted.filter(({ item, scalable }) => scalable && item.target.unit !== 'glasses');
-    const flexibleMinutes = minutesOf(flexible);
-    const room = dayCapacity(spanMinutes(free)) - (minutesOf(counted) - flexibleMinutes);
-    const fit = flexibleMinutes > 0 ? clamp(room / flexibleMinutes, 0.4, 1) : 1;
-
-    const remaining = Object.fromEntries((Object.keys(periodWindows) as SlotPeriod[])
-      .map(period => [period, spanMinutes(within(free, periodWindows[period]))])) as Record<SlotPeriod, number>;
-    const pickPeriod = (item: PlanItem, minutes: number): NonNullable<Task['period']> => {
-      const definition = item.goal === 'habit' ? undefined : catalog[item.goal];
-      if (item.goal === 'farz_namaz' || item.goal === 'su' || fastingGoals.includes(item.goal)) return 'gun_boyu';
-      const preferred = definition?.preferredPeriod ?? 'esnek';
-      if (definition?.fixedPeriod && preferred !== 'esnek') return preferred;
-      const wish = preferred !== 'esnek' ? preferred : profile.period;
-      // Esnek etkinlik her gün aynı vakte düşer; alışkanlık böyle daha kolay yerleşir.
-      const first = wish !== 'esnek' ? wish : dayPeriods[item.index % 3];
-      const order: SlotPeriod[] = [first, ...dayPeriods.filter(period => period !== first)];
-      const period = order.find(entry => remaining[entry] >= minutes) ??
-        order.reduce((best, entry) => remaining[entry] > remaining[best] ? entry : best);
-      remaining[period] -= minutes;
-      return period;
+      return amount * Math.min(targetCeiling(profile, unit), ramp) * load;
     };
 
-    const tasks = drafts.map(({ item, scalable, wanted }): Task => {
-      const shrink = scalable && item.target.unit !== 'glasses' ? fit : 1;
-      const targetAmount = wanted === undefined ? undefined : Math.max(1, Math.round(wanted * shrink));
-      const minutes = itemMinutes(item, targetAmount);
-      const definition = item.goal === 'habit' ? undefined : catalog[item.goal];
-      return {
-        id: `${date}-${item.key}`, goal: item.goal, ...(item.habit ? { title: item.habit.title } : {}),
-        minutes, targetAmount, targetUnit: item.target.unit, targetTime: item.target.time,
-        period: pickPeriod(item, minutes),
-        loadPoints: Math.round(minutes * (definition?.loadWeight ?? 0.8) * 10) / 10,
-        ...(item.goal === 'kuran' && item.target.unit === 'pages' ? { pages: targetAmount } : {}),
-        pauseInMode: definition ? definition.pauseInCycleMode : Boolean(item.habit?.pauseInMode), done: false,
-      };
-    });
+    const background = items.filter(item => allDay(item.goal) && scheduledOn(item, date));
+    // Günü belli görevler önce yerleşir; her gün yapılanlar kalan yeri sırayla paylaşır.
+    const fixed = exam ? [] : items.filter(item => !allDay(item.goal) && !daily.includes(item) &&
+      (placement.get(item.key)?.has(date) ?? scheduledOn(item, date)));
+    const room = Math.max(exam ? limit.tasks : 1, limit.tasks - fixed.length);
+    // Başlangıç günü sabit bir tarihe bağlıdır; plan yenilense de sıra değişmez.
+    const turn = daily.length > room ? (dayOffset(date, '2026-01-05') * room) % daily.length : 0;
+    const rotation = daily.map((_, index) => daily[(index + turn) % daily.length]);
 
-    const first = dayPeriods.find(period => tasks.some(task => task.period === period));
+    const fixedMinutes = fixed.reduce((total, item) => total + itemMinutes(item, amountFor(item)), 0);
+    const chosen = rotation.slice(0, room);
+    const chosenMinutes = chosen.reduce((total, item) => total + itemMinutes(item, amountFor(item)), 0);
+    const flexible = [...fixed, ...chosen].filter(isScalable)
+      .reduce((total, item) => total + itemMinutes(item, amountFor(item)), 0);
+    const spare = limit.minutes - (fixedMinutes + chosenMinutes - flexible);
+    const fit = flexible > 0 ? clamp(spare / flexible, 0.25, 1) : 1;
+
+    let tasks: Task[] = [];
+    let used = 0;
+    for (const item of [...fixed, ...rotation]) {
+      const isDaily = daily.includes(item);
+      if (isDaily && tasks.length >= Math.max(limit.tasks, fixed.length + (exam ? 0 : 1))) break;
+      const planned = amountFor(item);
+      for (const amount of minuteSteps(item, isScalable(item) && planned ? planned * fit : planned)) {
+        const task = buildTask(item, date, amount);
+        // Bölünemeyen günlük bir görev sınırı aşıyorsa sırası gelen daha kısa görev denenir.
+        if (isDaily && used > 0 && used + task.minutes > limit.minutes + 5) continue;
+        if (isDaily && exam && used + task.minutes > limit.minutes) continue;
+        const attempt = placeTasks(profile, date, [...tasks, task]);
+        if (attempt.length !== tasks.length + 1) continue;
+        tasks = attempt;
+        used += task.minutes;
+        break;
+      }
+    }
+    tasks = [...tasks, ...background.map(item => ({ ...buildTask(item, date, amountFor(item)), period: 'gun_boyu' as const }))]
+      .sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
+
     return {
-      date, period: first ?? profile.period, budget: tasks.reduce((total, task) => total + task.minutes, 0),
-      ...startTimeFor(profile, date, tasks), tasks,
+      date, period: dayPeriods.find(period => tasks.some(task => task.period === period)) ?? profile.period,
+      budget: tasks.reduce((total, task) => total + task.minutes, 0), tasks,
       ...(profile.seriesProtectionActive ? { cyclePaused: true } : {}),
     };
   });
-}
-
-/** Dolu saat girilmiş günlerde ilk uygun boşluğu önerir. Vakti sabit ibadetler için saat önerilmez. */
-function startTimeFor(profile: Profile, date: string, tasks: Task[]): Pick<Day, 'startTime'> {
-  if (!blocksOn(profile, date).length) return {};
-  const free = freeSpans(profile, date);
-  for (const period of dayPeriods) {
-    const movable = tasks.filter(task => task.period === period &&
-      !(task.goal !== 'habit' && catalog[task.goal]?.fixedPeriod));
-    if (!movable.length) continue;
-    const slot = within(free, periodWindows[period])
-      .find(([from, to]) => to - from >= movable.reduce((total, task) => total + task.minutes, 0));
-    if (slot) return { startTime: [Math.floor(slot[0] / 60), slot[0] % 60].map(value => String(value).padStart(2, '0')).join(':') };
-  }
-  return {};
 }
 
 /** Elle değiştirilmiş ya da hafifletilmiş gün. Eski kayıtlarda işaret yerine görev kimliğine bakılır. */
@@ -361,16 +405,13 @@ export function markEditedDays(before: Day[], after: Day[]): Day[] {
   return after.map(day => original.get(day.date) === JSON.stringify(day.tasks) ? day : { ...day, edited: true });
 }
 
-/** Tam bir haftada hiç görünmeyen haftalık ve günlük hedefleri bildirir. Yarım haftalar denetlenmez. */
-export function planCoverageIssues(profile: Profile, days: Day[]) {
-  const issues: { weekStart: string; missing: Goal[] }[] = [];
-  const goals = profile.goals.filter(goal => catalog[goal] && ['daily', 'weekly'].includes(catalog[goal].cadence));
-  for (let index = days.findIndex(day => weekdayOf(day.date) === 1); index >= 0 && index + 7 <= days.length; index += 7) {
-    const present = new Set(days.slice(index, index + 7).flatMap(day => day.tasks.map(task => task.goal)));
-    const missing = goals.filter(goal => !present.has(goal));
-    if (missing.length) issues.push({ weekStart: days[index].date, missing });
-  }
-  return issues;
+/** Planın hiçbir gününe sığmayan seçimler. Kullanıcıya söylenir, planı engellemez. */
+export function unplacedTitles(profile: Profile, days: Day[]) {
+  const present = new Set(days.flatMap(day => day.tasks.map(task => task.id.slice(11))));
+  return planItems(profile)
+    .filter(item => item.goal === 'habit' || ['daily', 'weekly', 'fixed-weekdays'].includes(catalog[item.goal].cadence))
+    .filter(item => !present.has(item.key) && !(item.target.weekdays && !item.target.weekdays.length))
+    .map(item => item.habit?.title ?? catalog[item.goal as Goal].title);
 }
 
 const legacyTitles: Record<string, string> = {
@@ -387,7 +428,7 @@ export const taskAmount = (task: Task) => {
     task.targetUnit && task.targetAmount !== undefined
       ? `${task.targetAmount} ${targetUnitLabels[task.targetUnit]}`.trim() : '';
   const estimate = task.minutes > 1 ? `≈ ${task.minutes} dk` : '';
-  return [amount, estimate].filter(Boolean).join(' · ');
+  return [task.startTime, amount, estimate].filter(Boolean).join(' · ');
 };
 export const pausedTask = (task: Task) => task.goal === 'kuran' ||
   ['farz_namaz', 'namaz'].includes(task.goal) || Boolean(task.pauseInMode);
@@ -474,10 +515,12 @@ export function lightenDay(profile: Profile, days: Day[], selected: string): Day
       };
     }
     const budget = availableTasks({ ...day, tasks: redistributed }).reduce((total, task) => total + task.minutes, 0);
-    if (budget > spanMinutes(freeSpans(profile, date))) return;
+    const placed = placeTasks(profile, date, redistributed.filter(task => !task.done));
+    // Taşınan miktar dolu bir saate denk gelecekse plan hiç değiştirilmez.
+    if (placed.length !== redistributed.filter(task => !task.done).length) return;
     byDate.set(date, {
-      ...day, startTime: undefined, ...startTimeFor(profile, date, redistributed),
-      budget, edited: true, tasks: redistributed,
+      ...day, startTime: undefined, budget, edited: true,
+      tasks: [...redistributed.filter(task => task.done), ...placed],
     });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
