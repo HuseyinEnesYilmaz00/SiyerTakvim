@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { addDays, availableTasks, dayOffset, hijriLabel, taskTitle, type Day } from '@/lib/planner';
+import { prayersOf } from '@/lib/prayers';
 import { fastingGoals } from '@/lib/activity-catalog';
 import { hijriDate, hijriMonths, isRamadan, ramadanStartFor } from '@/lib/hijri';
 import { hijriSpan, longDate, monthGrid, monthOf, shiftMonth } from '@/lib/month-grid';
@@ -227,6 +228,9 @@ export function Calendar({
                         {task.done && <Check className="size-3" strokeWidth={2.5} />}
                       </span>
                       <span className={task.done ? 'text-muted-foreground' : 'text-foreground'}>{taskTitle(task)}</span>
+                      {!task.done && prayersOf(task).length > 0 && (
+                        <span className="ml-auto shrink-0 text-[13px] text-muted-foreground">{prayersOf(task).length} vakit kılındı</span>
+                      )}
                     </li>
                   ))}
                 </ul>

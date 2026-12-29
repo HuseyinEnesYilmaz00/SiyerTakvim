@@ -7,6 +7,7 @@ import {
 } from './availability';
 import type { CalendarEvent } from './events';
 import { addDays, dateKey, dayOffset, hijriDate, isRamadan, mondayOf, voluntaryFastAllowed, weekdayOf } from './hijri';
+import { hasProgress, type Prayer } from './prayers';
 
 export const catalog: Record<Goal, ActivityDefinition> = activityCatalog;
 export { addDays, dateKey, dayDate, dayOffset, hijriLabel } from './hijri';
@@ -87,6 +88,8 @@ export type Task = {
   pauseInMode?: boolean;
   period?: 'sabah' | 'ogle' | 'aksam' | 'gece' | 'gun_boyu';
   loadPoints?: number;
+  /** Beş vakit görevinde işaretlenen vakitler; `done` ancak beşi de işaretlenince true olur. */
+  prayers?: Prayer[];
   done: boolean;
 };
 export type Day = {
@@ -436,7 +439,11 @@ export const taskAmount = (task: Task) => {
 };
 export const pausedTask = (task: Task) => task.goal === 'kuran' ||
   ['farz_namaz', 'namaz'].includes(task.goal) || Boolean(task.pauseInMode);
-export const availableTasks = (day: Day) => day.cyclePaused ? day.tasks.filter(task => !pausedTask(task) || task.done) : day.tasks;
+/** Koruma modunda, moddan önce işaretlenen vakitler yeterlidir; kalan vakitler beklenmez. */
+export const availableTasks = (day: Day) => day.cyclePaused
+  ? day.tasks.filter(task => !pausedTask(task) || hasProgress(task))
+    .map(task => pausedTask(task) && !task.done ? { ...task, done: true } : task)
+  : day.tasks;
 
 /**
  * Takvime sonradan eklenen etkinliklerle çakışan görevleri boş bir saate taşır; yer yoksa o günden

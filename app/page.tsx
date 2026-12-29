@@ -41,6 +41,7 @@ import {
   type PlanStrategy,
   type Profile as PlanProfile,
 } from '@/lib/planner';
+import { hasProgress, markTask } from '@/lib/prayers';
 import { selectableGoals, targetUnitLabels, type ActivityTarget, type TargetUnit } from '@/lib/activity-catalog';
 import { buildPlanningInput } from '@/lib/planning-input';
 import { buildRuleStrategy } from '@/lib/plan-strategy';
@@ -386,7 +387,7 @@ function Survey({
 
                     {goal === 'farz_namaz' ? (
                       <p className="text-sm text-muted-foreground">
-                        Her gün 5 vakit olarak plana eklenir.
+                        Her gün 5 vakit olarak plana eklenir. Her vakti ayrı ayrı işaretleyebilirsin.
                       </p>
                     ) : target.unit === 'time' ? (
                       <label className="block space-y-1 text-sm text-muted-foreground">
@@ -1109,7 +1110,7 @@ function JourneyScreen({ user, onSignOut, consent }: { user: User; onSignOut: ()
       if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
     };
     const completedToday = journey?.days.some(
-      (day) => day.date === today && day.tasks.some((task) => task.done)
+      (day) => day.date === today && day.tasks.some(hasProgress)
     );
     const start = dayDate(today);
     if (completedToday) start.setUTCDate(start.getUTCDate() + 1);
@@ -1413,7 +1414,7 @@ function JourneyScreen({ user, onSignOut, consent }: { user: User; onSignOut: ()
                   const days = lightenDay({ ...journey.profile, busyEvents: calendar.events }, journey.days, selectedDate);
                   if (days) void save({ profile: journey.profile, days });
                 }}
-                onTask={async (id, done) => {
+                onTask={async (id, done, prayer) => {
                   if (!journey) return null;
                   const days = journey.days.map((day) =>
                     day.date !== selectedDate
@@ -1421,7 +1422,7 @@ function JourneyScreen({ user, onSignOut, consent }: { user: User; onSignOut: ()
                       : {
                           ...day,
                           tasks: day.tasks.map((task) =>
-                            task.id === id ? { ...task, done } : task
+                            task.id === id ? markTask(task, done, prayer) : task
                           ),
                         }
                   );

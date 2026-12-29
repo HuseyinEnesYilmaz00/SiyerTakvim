@@ -1,11 +1,12 @@
 import { addDays, availableTasks, type Day } from './planner';
+import { hasProgress } from './prayers';
 
 export type Runs = { current: number; longest: number; comebacks: number };
 /** Bu kadar planlı gün boş geçtikten sonra atılan ilk adım, geri dönüş sayılır. */
 export const COMEBACK_AFTER = 3;
 
 /**
- * Devam zincirini ilk günden bugüne yürür. En az bir görevin tamamlandığı gün zincire eklenir;
+ * Devam zincirini ilk günden bugüne yürür. En az bir görevin tamamlandığı ya da bir vaktin işaretlendiği gün zincire eklenir;
  * mola günleri ve Seri Koruma Modu günleri zinciri ne uzatır ne kırar. Bugün bitmeden zincir kırılmaz.
  */
 export function journeyRuns(days: Day[], today: string): Runs {
@@ -14,7 +15,7 @@ export function journeyRuns(days: Day[], today: string): Runs {
   let current = 0, longest = 0, comebacks = 0, missed = 0, started = false;
   for (let date = first; date <= today; date = addDays(date, 1)) {
     const day = byDate.get(date);
-    if (day && availableTasks(day).some(task => task.done)) {
+    if (day && availableTasks(day).some(hasProgress)) {
       if (started && missed >= COMEBACK_AFTER) comebacks++;
       started = true;
       missed = 0;
@@ -30,6 +31,6 @@ export const streakLength = (days: Day[], today: string) => journeyRuns(days, to
 export function missedBefore(days: Day[], today: string) {
   const past = days.filter(day => day.date < today && availableTasks(day).length && !day.cyclePaused)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const index = past.findIndex(day => day.tasks.some(task => task.done));
+  const index = past.findIndex(day => day.tasks.some(hasProgress));
   return index < 0 ? 0 : index;
 }
