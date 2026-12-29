@@ -20,13 +20,17 @@ alter table public.push_subscriptions enable row level security;
 revoke all on public.push_subscriptions from anon, authenticated;
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 
+drop policy if exists "Read own push subscriptions" on public.push_subscriptions;
 create policy "Read own push subscriptions" on public.push_subscriptions
   for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "Insert own push subscriptions" on public.push_subscriptions;
 create policy "Insert own push subscriptions" on public.push_subscriptions
   for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists "Update own push subscriptions" on public.push_subscriptions;
 create policy "Update own push subscriptions" on public.push_subscriptions
   for update to authenticated using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+drop policy if exists "Delete own push subscriptions" on public.push_subscriptions;
 create policy "Delete own push subscriptions" on public.push_subscriptions
   for delete to authenticated using ((select auth.uid()) = user_id);
 
