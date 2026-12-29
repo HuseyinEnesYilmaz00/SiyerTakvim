@@ -35,8 +35,8 @@ function Rows({ items }: { items: [string, ReactNode][] }) {
 }
 
 const contact = controller.email
-  ? <a className={link} href={`mailto:${controller.email}`}>{controller.email}</a>
-  : <>uygulamada Profil sayfasındaki Geri Bildirim alanı</>;
+  ? <><a className={link} href={`mailto:${controller.email}`}>{controller.email}</a> adresine</>
+  : <>uygulamada Profil sayfasındaki Geri Bildirim alanından</>;
 
 export default function PrivacyPage() {
   return (
@@ -55,10 +55,12 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="Veri sorumlusu ve iletişim">
+        <Section title={controller.name ? 'Veri sorumlusu ve iletişim' : 'İletişim'}>
           <p>
-            {controller.name ? <>Verilerinden sorumlu olan kişi {controller.name}. </> : null}
-            Soruların ve başvuruların için: {contact}.
+            {controller.name
+              ? <>Verilerinin sorumlusu: {controller.name}. </>
+              : 'Siyer Takvim, küçük bir çevrenin kullandığı ve herkese duyurulmamış bir uygulamadır. '}
+            Verilerinle ilgili soru ve isteklerini {contact} yazabilirsin.
           </p>
         </Section>
 
@@ -127,7 +129,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             Hizmet sağlayıcıların yedeklerinde ve teknik kayıtlarında bilgiler sınırlı bir süre daha kalabilir. Daha önce gönderdiğin geri bildirim
-            e-postaları hesapla birlikte silinmez; silinmelerini ayrıca isteyebilirsin.
+            e-postaları hesapla birlikte silinmez; silinmelerini istersen {controller.email ? 'bize ayrıca yaz' : 'hesabını silmeden önce Geri Bildirim’den yaz'}.
           </p>
         </Section>
 
