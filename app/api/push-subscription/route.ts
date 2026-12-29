@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { adminClient, pushConfigured, vapidPublicKey } from '@/lib/push-server';
+import { adminClient, pushConfigured, serviceKeyProblem, vapidPublicKey } from '@/lib/push-server';
 import { authenticatedUser, readSubscription } from '@/lib/push-request';
 import { defaultReminderTime, nextReminderAt, validTimezone } from '@/lib/reminder-schedule';
 
@@ -12,6 +12,8 @@ export async function GET(request: Request) {
   const user = await authenticatedUser(request);
   if (!user) return unauthorized();
   if (!pushConfigured()) return NextResponse.json({ configured: false, active: false });
+  const problem = serviceKeyProblem();
+  if (problem) return NextResponse.json({ error: problem }, { status: 503 });
   const { data, error } = await adminClient().from('push_subscriptions')
     .select('active, reminder_time').eq('user_id', user.id)
     .order('active', { ascending: false }).order('updated_at', { ascending: false }).limit(1).maybeSingle();
