@@ -8,8 +8,6 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
-  CheckCircle2,
-  Circle,
   KeyRound,
   LogIn,
   LogOut,
@@ -26,7 +24,6 @@ import {
   catalog,
   dateKey,
   dayDate,
-  hijriLabel,
   makePlan,
   planCoverageIssues,
   addDays,
@@ -59,6 +56,8 @@ import { PlanEditor } from './components/plan-editor';
 import { AppTour } from './components/app-tour';
 import { NotificationPermissionPrompt } from './components/notification-permission-prompt';
 import { BrandVideo, LoadingVideo } from './components/loading-video';
+import { longDate } from '@/lib/month-grid';
+import { Sky } from './components/sky';
 import { Dock, Profile, type Section } from './components/sections';
 
 const defaults: PlanProfile = {
@@ -106,69 +105,48 @@ async function withPlanStrategy(input: PlanProfile): Promise<PlanProfile> {
 
 function Hero({ title, detail }: { title: string; detail: string }) {
   return (
-    <section
-      className="relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-[0_14px_36px_-10px_rgba(var(--tema-accent-rgb),0.4)] mb-5"
-      style={{ backgroundColor: 'var(--tema-accent)' }}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full border border-white/15 bg-white/5 blur-sm"
-      />
-      <div className="relative z-10">
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200/90">
-          <Sparkles className="size-3.5" />
-          <span>Siyer Takvim</span>
-        </p>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1.5">{title}</h1>
-        <p className="text-sm text-white/80 mt-1.5 max-w-xl">{detail}</p>
-      </div>
-    </section>
+    <div className="mb-10">
+      <Sky>
+        <h1 className="text-5xl sm:text-7xl font-semibold leading-[1.04] tracking-tight text-foreground">{title}</h1>
+        <p className="mt-4 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-xl">{detail}</p>
+      </Sky>
+    </div>
   );
 }
 
 function Week({ days }: { days: Day[] }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-5">
-      {days.map((day) => (
-        <article className={glass.card} key={day.date}>
-          <div className={glass.cardHead}>
-            <div>
-              <h3 className="font-semibold text-sm text-foreground">{hijriLabel(day.date)}</h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+    <div className="mt-12 divide-y divide-border">
+      {days.map((day) => {
+        return (
+          <article className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] gap-4 py-6 first:pt-0" key={day.date}>
+            <h3 className="text-foreground">
+              <span className="block text-3xl sm:text-4xl font-light tabular-nums leading-none">{Number(day.date.slice(8))}</span>
+              <span className="block text-sm mt-1.5">{longDate(day.date, { month: 'long' })}, {longDate(day.date, { weekday: 'short' })}</span>
+              <span className="block text-[13px] font-normal text-muted-foreground mt-0.5">
                 {periods[day.period]}{day.startTime ? ' · ' + day.startTime : ''}
-              </p>
-            </div>
-          </div>
-          <div className="px-5 py-3.5">
+              </span>
+            </h3>
             {day.tasks.length ? (
-              <div className="divide-y divide-white/50">
+              <ul>
                 {day.tasks.map((task) => (
-                  <div
-                    className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs"
-                    key={task.id}
-                  >
-                    <span className="inline-flex items-center gap-1.5 text-foreground">
-                      {task.done ? (
-                        <CheckCircle2 className="size-3.5 text-primary shrink-0" />
-                      ) : (
-                        <Circle className="size-3.5 text-muted-foreground/50 shrink-0" />
-                      )}
-                      <span className={task.done ? 'line-through text-muted-foreground' : ''}>
-                        {taskTitle(task)}
-                      </span>
+                  <li className="py-1.5 first:pt-0 flex items-baseline justify-between gap-4 text-base" key={task.id}>
+                    <span className="inline-flex items-baseline gap-2 text-foreground">
+                      {task.done && <Check className="size-4 text-primary shrink-0 self-center" />}
+                      <span className={task.done ? 'text-muted-foreground' : ''}>{taskTitle(task)}</span>
                     </span>
-                    {taskAmount(task) && <span className="text-muted-foreground whitespace-nowrap">
+                    {taskAmount(task) && <span className="text-[13px] text-muted-foreground text-right shrink-0 max-w-[45%]">
                       {taskAmount(task)}
                     </span>}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             ) : (
-              <p className="text-xs text-muted-foreground py-1">Mola günü</p>
+              <p className="text-base text-muted-foreground">Mola günü</p>
             )}
-          </div>
-        </article>
-      ))}
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -245,16 +223,11 @@ function Survey({
 
   return (
     <form className={glass.card} onSubmit={submit}>
-      <div className={glass.cardHead}>
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="size-4 text-muted-foreground" />
-          <h2 className="font-semibold text-sm text-foreground">Planın</h2>
-        </div>
-      </div>
+      <h2 className={`${glass.title} mb-6`}>Planın</h2>
 
-      <div className="p-5 sm:p-6 space-y-5">
+      <div className="space-y-10">
         {!initial.gender || initial.gender === 'belirtmem' ? (
-          <label className="block space-y-1.5 text-sm font-medium text-foreground">
+          <label className="block space-y-1 text-sm text-muted-foreground">
             <span>Cinsiyet</span>
             <select name="gender" required defaultValue="" className={glass.input}>
               <option value="" disabled>
@@ -266,8 +239,8 @@ function Survey({
           </label>
         ) : null}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="block space-y-1.5 text-sm font-medium text-foreground">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6">
+          <label className="block space-y-1 text-sm text-muted-foreground">
             <span>Bu planla ne yapmak istiyorsun?</span>
             <select
               name="intention"
@@ -280,7 +253,7 @@ function Survey({
             </select>
           </label>
 
-          <label className="block space-y-1.5 text-sm font-medium text-foreground">
+          <label className="block space-y-1 text-sm text-muted-foreground">
             <span>Şu anda manevi alışkanlıkların nasıl?</span>
             <select
               name="routine"
@@ -303,7 +276,7 @@ function Survey({
 
         {/* Programa eklemek istediklerin */}
         <fieldset className="space-y-3 border-0 p-0 min-w-0">
-          <legend className="text-sm font-medium text-foreground mb-2">
+          <legend className="text-xl font-semibold tracking-tight text-foreground mb-3">
             Programa eklemek istediklerin
           </legend>
           <div className="flex flex-wrap gap-2">
@@ -312,10 +285,10 @@ function Survey({
               return (
                 <label
                   key={goal}
-                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border cursor-pointer transition-all active:scale-95 ${
+                  className={`inline-flex items-center gap-1.5 px-4 min-h-11 rounded-full text-sm cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
                     checked
-                      ? 'bg-primary/15 border-primary/40 text-primary shadow-sm'
-                      : 'bg-secondary border-border text-secondary-foreground hover:brightness-95'
+                      ? 'bg-primary text-primary-foreground font-medium'
+                      : 'bg-secondary text-secondary-foreground hover:brightness-95'
                   }`}
                 >
                   <input
@@ -332,45 +305,37 @@ function Survey({
                     }
                     className="sr-only"
                   />
-                  <span
-                    className={`size-4 rounded flex items-center justify-center border ${
-                      checked
-                        ? 'bg-primary border-primary text-primary-foreground'
-                        : 'border-border bg-card'
-                    }`}
-                  >
-                    {checked && <Check className="size-3" />}
-                  </span>
+                  {checked && <Check className="size-4" />}
                   <span>{catalog[goal].title}</span>
                 </label>
               );
             })}
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
+          <label className="flex items-center gap-3 min-h-11 text-base text-foreground cursor-pointer">
             <input
               type="checkbox"
               checked={ramadanFast}
               onChange={(event) => setRamadanFast(event.target.checked)}
-              className="size-4 rounded accent-primary cursor-pointer"
+              className="size-5 rounded accent-primary cursor-pointer"
             />
             <span>Ramazan gelince oruç takibini plana ekle</span>
           </label>
 
-          <div className="space-y-3 pt-1">
+          <div className="divide-y divide-border pt-4">
             {selectedGoals.map((goal) => {
               const definition = catalog[goal];
               const target = targetFor(goal);
               return (
                 <div
-                  className="rounded-xl border border-border bg-card p-4 space-y-3"
+                  className="py-6 space-y-3"
                   key={'target-' + goal}
                 >
-                  <p className="text-xs font-semibold text-foreground">{definition.title} hedefi</p>
+                  <p className="text-base font-medium text-foreground">{definition.title} hedefi</p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4">
                     {definition.allowedUnits.length > 1 && (
-                      <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                      <label className="block space-y-1 text-sm text-muted-foreground">
                         <span>Hedef türü</span>
                         <select
                           value={target.unit}
@@ -389,11 +354,11 @@ function Survey({
                     )}
 
                     {goal === 'farz_namaz' ? (
-                      <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+                      <p className="text-sm text-muted-foreground">
                         Her gün 5 vakit olarak plana eklenir.
-                      </div>
+                      </p>
                     ) : target.unit === 'time' ? (
-                      <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                      <label className="block space-y-1 text-sm text-muted-foreground">
                         <span>Hedef saat</span>
                         <input
                           type="time"
@@ -404,7 +369,7 @@ function Survey({
                       </label>
                     ) : (
                       target.unit !== 'completion' && (
-                        <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                        <label className="block space-y-1 text-sm text-muted-foreground">
                         <span>Hedef miktarı{targetUnitLabels[target.unit] ? ` (${targetUnitLabels[target.unit]})` : ''}</span>
                           <input
                             type="number"
@@ -421,7 +386,7 @@ function Survey({
                     )}
 
                     {definition.cadence === 'weekly' && (
-                      <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                      <label className="block space-y-1 text-sm text-muted-foreground">
                         <span>Haftada kaç gün?</span>
                         <input
                           type="number"
@@ -444,10 +409,10 @@ function Survey({
                         return (
                           <label
                             key={weekday}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition ${
+                            className={`inline-flex items-center gap-1.5 px-4 min-h-11 rounded-full text-sm cursor-pointer transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
                               isChecked
-                                ? 'bg-primary/15 border-primary/40 text-primary'
-                                : 'bg-secondary border-border text-secondary-foreground'
+                                ? 'bg-primary text-primary-foreground font-medium'
+                                : 'bg-secondary text-secondary-foreground'
                             }`}
                           >
                             <input
@@ -476,30 +441,30 @@ function Survey({
 
         {/* Kendi alışkanlıkların */}
         <fieldset className="space-y-3 border-0 p-0 min-w-0">
-          <legend className="text-sm font-medium text-foreground mb-2">
+          <legend className="text-xl font-semibold tracking-tight text-foreground mb-3">
             Kendi alışkanlıkların
           </legend>
 
           {habits.map((habit) => (
             <div
               key={habit.id}
-              className="rounded-xl border border-border bg-card p-4 space-y-3"
+              className="py-5 space-y-4 border-b border-border"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-muted-foreground">Özel Alışkanlık</span>
+                <span className="text-base font-medium text-foreground">Özel Alışkanlık</span>
                 <button
                   type="button"
                   onClick={() =>
                     setHabits((previous) => previous.filter((item) => item.id !== habit.id))
                   }
-                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-destructive transition cursor-pointer"
+                  className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive transition cursor-pointer"
                 >
                   <Trash2 className="size-3.5" />
                   <span>Kaldır</span>
                 </button>
               </div>
 
-              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+              <label className="block space-y-1 text-sm text-muted-foreground">
                 <span>Alışkanlığın adı</span>
                 <input
                   type="text"
@@ -518,8 +483,8 @@ function Survey({
                 />
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-4">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Hedef türü</span>
                   <select
                     value={habit.target?.unit ?? 'completion'}
@@ -550,7 +515,7 @@ function Survey({
                 </label>
 
                 {habit.target?.unit === 'time' ? (
-                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                  <label className="block space-y-1 text-sm text-muted-foreground">
                     <span>Hedef saat</span>
                     <input
                       type="time"
@@ -570,7 +535,7 @@ function Survey({
                 ) : (
                   habit.target?.unit &&
                   habit.target.unit !== 'completion' && (
-                    <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                    <label className="block space-y-1 text-sm text-muted-foreground">
                       <span>Hedef miktarı</span>
                       <input
                         type="number"
@@ -598,7 +563,7 @@ function Survey({
                   )
                 )}
 
-                <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Haftada kaç gün?</span>
                   <input
                     type="number"
@@ -661,7 +626,7 @@ function Survey({
                   },
                 ])
               }
-              className={`${glass.btnSecondary} px-3.5 py-2 inline-flex items-center gap-1.5`}
+              className={`${glass.btnSecondary} px-5 py-2.5 inline-flex items-center gap-1.5`}
             >
               <Plus className="size-3.5" />
               <span>Alışkanlık ekle</span>
@@ -669,7 +634,7 @@ function Survey({
           )}
         </fieldset>
 
-        <label className="block space-y-1.5 text-sm font-medium text-foreground">
+        <label className="block space-y-1 text-sm text-muted-foreground">
           <span>Tercih ettiğin zaman</span>
           <select name="period" defaultValue={initial.period} className={glass.input}>
             {Object.entries(periods).map(([key, title]) => (
@@ -683,7 +648,7 @@ function Survey({
         {error && (
           <p
             role="alert"
-            className="flex items-center gap-2 text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-xl px-3.5 py-2.5"
+            className="flex items-start gap-2 text-sm text-destructive"
           >
             <AlertCircle className="size-4 shrink-0" />
             <span>{error}</span>
@@ -694,7 +659,7 @@ function Survey({
           <button
             type="submit"
             disabled={disabled}
-            className={`${glass.btnPrimary} px-5 py-2.5 inline-flex items-center gap-1.5`}
+            className={`${glass.btnPrimary} px-6 py-3 inline-flex items-center gap-1.5`}
           >
             <Sparkles className="size-3.5" />
             <span>{registering ? 'Hesabı oluştur' : 'Planı önizle'}</span>
@@ -782,7 +747,7 @@ function Account() {
 
   if (mode === 'signup') {
     return (
-      <div className="min-h-svh bg-transparent px-4 py-8">
+      <div className="min-h-svh bg-transparent px-5 pb-12">
         <Onboarding
           onExit={() => {
             setMode('login');
@@ -800,7 +765,7 @@ function Account() {
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  className={`${glass.btnSecondary} px-4 py-2 inline-flex items-center gap-1.5`}
+                  className={`${glass.btnSecondary} px-5 py-3 inline-flex items-center gap-1.5`}
                   onClick={back}
                   disabled={submitting}
                 >
@@ -808,7 +773,7 @@ function Account() {
                   <span>Geri</span>
                 </button>
                 {message && (
-                  <p role="status" className="text-xs text-muted-foreground">
+                  <p role="status" className="text-sm text-muted-foreground">
                     {message}
                   </p>
                 )}
@@ -823,24 +788,24 @@ function Account() {
   if (mode === 'verify') {
     return (
       <main className="min-h-svh bg-transparent flex items-center justify-center px-4 py-12">
-        <div className={`${glass.card} w-full max-w-sm p-6 text-center space-y-4`}>
-          <div className="mx-auto size-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-            <MailCheck className="size-6" />
+        <div className="w-full max-w-sm text-center space-y-6">
+          <div className="text-primary flex justify-center">
+            <MailCheck className="size-12" strokeWidth={1.25} />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-semibold text-foreground">E-postanı doğrula</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground">E-postanı doğrula</h1>
             <p className="text-sm text-muted-foreground">
               E-posta kutundaki bağlantıyı bu tarayıcıda aç.
             </p>
           </div>
           {message && (
-            <p role="status" className="text-xs text-muted-foreground">
+            <p role="status" className="text-sm text-muted-foreground">
               {message}
             </p>
           )}
           <button
             type="button"
-            className={`${glass.btnSecondary} w-full py-2.5`}
+            className={`${glass.btnSecondary} w-full py-3.5`}
             onClick={() => {
               setMode('login');
               setMessage('');
@@ -854,25 +819,21 @@ function Account() {
   }
 
   return (
-    <main className="min-h-svh bg-transparent flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center gap-3 mb-7 text-center">
-          <BrandVideo className="brand-video-login" />
-          <div>
-            
-            <p className="text-sm text-muted-foreground mt-1">
-              Yıl boyu kişisel manevi gelişim planın.
-            </p>
-          </div>
-        </div>
-
-        <form className={`${glass.card} p-6 space-y-4`} onSubmit={submit}>
-          <h2 className="text-base font-semibold text-foreground">
+    <main className="min-h-svh bg-transparent px-5 pb-16">
+      <Sky className="flex flex-col items-center text-center !pt-12 sm:!pt-16">
+        <BrandVideo className="brand-video-login" />
+        <p className="text-base text-muted-foreground">
+          Yıl boyu kişisel manevi gelişim planın.
+        </p>
+      </Sky>
+      <div className="w-full max-w-sm mx-auto pt-6">
+        <form className="space-y-6" onSubmit={submit}>
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">
             {mode === 'reset' ? 'Şifreni yenile' : 'Hesabına giriş yap'}
           </h2>
 
-          <label className="block space-y-1.5 text-sm font-medium text-foreground">
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <label className="block space-y-1 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
               <Mail className="size-3.5" />
               <span>E-posta</span>
             </span>
@@ -887,8 +848,8 @@ function Account() {
           </label>
 
           {mode !== 'reset' && (
-            <label className="block space-y-1.5 text-sm font-medium text-foreground">
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <label className="block space-y-1 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
                 <KeyRound className="size-3.5" />
                 <span>Şifre</span>
               </span>
@@ -907,7 +868,7 @@ function Account() {
           {(!supabase || message) && (
             <p
               role="status"
-              className="text-xs text-destructive bg-destructive/10 border border-destructive/20 px-3 py-2 rounded-xl"
+              className="text-sm text-destructive"
             >
               {!supabase
                 ? 'Bağlantıyı etkinleştirmek için Siyer Takvim Supabase projesinin ayarları gerekli.'
@@ -918,7 +879,7 @@ function Account() {
           <button
             type="submit"
             disabled={!supabase || submitting}
-            className={`${glass.btnPrimary} w-full py-2.5 inline-flex items-center justify-center gap-2`}
+            className={`${glass.btnPrimary} w-full py-3.5 inline-flex items-center justify-center gap-2`}
           >
             <LogIn className="size-4" />
             <span>{mode === 'reset' ? 'Bağlantı gönder' : 'Giriş yap'}</span>
@@ -932,7 +893,7 @@ function Account() {
                 setMode(mode === 'login' ? 'signup' : 'login');
                 setMessage('');
               }}
-              className={`${glass.btnSecondary} flex-1 py-2 inline-flex items-center justify-center gap-1.5 text-xs`}
+              className={`${glass.btnSecondary} flex-1 py-3 inline-flex items-center justify-center gap-1.5`}
             >
               {mode === 'login' ? (
                 <>
@@ -955,7 +916,7 @@ function Account() {
                   setMode('reset');
                   setMessage('');
                 }}
-                className="text-xs font-medium text-muted-foreground hover:text-primary px-2 py-2 transition cursor-pointer"
+                className="text-sm text-muted-foreground hover:text-primary px-3 py-3 transition cursor-pointer"
               >
                 Şifremi unuttum
               </button>
@@ -1178,11 +1139,11 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
       {/* Ana Gövde */}
       {journey && <AppTour userId={user.id} onNavigate={setView} />}
       {journey && <NotificationPermissionPrompt userId={user.id} />}
-      <main className="max-w-4xl mx-auto px-4 py-5 space-y-5 has-dock">
+      <main className={`${view === 'calendar' ? 'max-w-5xl' : 'max-w-4xl'} mx-auto px-5 sm:px-6 py-5 has-dock`}>
         {error && (
           <p
             role="alert"
-            className="flex items-center gap-2 text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-xl px-4 py-3"
+            className="fixed top-4 inset-x-4 z-[70] mx-auto max-w-md flex items-start gap-2 rounded-2xl bg-card p-4 text-sm text-destructive shadow-2xl"
           >
             <AlertCircle className="size-4 shrink-0" />
             <span>{error}</span>
@@ -1193,7 +1154,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
           <motion.div key={journey === undefined ? 'loading' : planning ? 'planning' : view} {...gecisProps}>
             {journey === undefined ? (
               error ? (
-                <section className={`${glass.card} p-6 text-center space-y-3 max-w-md mx-auto`}>
+                <section className="py-24 text-center space-y-4 max-w-md mx-auto">
                   <p className="text-sm text-muted-foreground">Plan okunamadı.</p>
                   <button
                     type="button"
@@ -1201,7 +1162,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                       setError('');
                       setReload((value) => value + 1);
                     }}
-                    className={`${glass.btnPrimary} px-4 py-2 inline-flex items-center gap-1.5`}
+                    className={`${glass.btnPrimary} px-5 py-3 inline-flex items-center gap-1.5`}
                   >
                     <RotateCcw className="size-3.5" />
                     <span>Tekrar dene</span>
@@ -1264,7 +1225,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                         toast.success('Planın kaydedildi!');
                       }
                     }}
-                    className={`${glass.btnPrimary} px-5 py-2.5 inline-flex items-center gap-1.5`}
+                    className={`${glass.btnPrimary} px-6 py-3 inline-flex items-center gap-1.5`}
                   >
                     <Check className="size-4" />
                     <span>Planı onayla</span>
@@ -1272,7 +1233,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                   <button
                     type="button"
                     onClick={() => setView('survey')}
-                    className={`${glass.btnSecondary} px-4 py-2.5`}
+                    className={`${glass.btnSecondary} px-5 py-3`}
                   >
                     Yanıtları düzenle
                   </button>
@@ -1280,7 +1241,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                     type="button"
                     disabled={planning}
                     onClick={() => void preview(draft.profile)}
-                    className={`${glass.btnSecondary} px-4 py-2.5 inline-flex items-center gap-1.5`}
+                    className={`${glass.btnSecondary} px-5 py-3 inline-flex items-center gap-1.5`}
                   >
                     <RotateCcw className="size-3.5" />
                     Planı yeniden yap
@@ -1288,7 +1249,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                   <button
                     type="button"
                     onClick={() => setView('editor')}
-                    className={`${glass.btnSecondary} px-4 py-2.5 inline-flex items-center gap-1.5`}
+                    className={`${glass.btnSecondary} px-5 py-3 inline-flex items-center gap-1.5`}
                   >
                     <SlidersHorizontal className="size-3.5" />
                     Planı düzenle
@@ -1362,7 +1323,11 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
               />
             ) : (
               <MyDay
+                key={selectedDate}
                 today={today}
+                date={selectedDate}
+                days={journey?.days ?? []}
+                onSelectDate={setSelectedDate}
                 day={currentDay}
                 saving={saving}
                 weeklyNotice={currentWeeklyNotice}
@@ -1452,7 +1417,7 @@ export default function Home() {
     return (
       <main className="min-h-svh bg-transparent flex items-center justify-center px-4 py-12">
         <form
-          className={`${glass.card} w-full max-w-sm p-6 space-y-4`}
+          className="w-full max-w-sm space-y-6"
           onSubmit={async (event) => {
             event.preventDefault();
             const password = String(new FormData(event.currentTarget).get('password'));
@@ -1468,14 +1433,14 @@ export default function Home() {
         >
           <div className="flex items-center gap-2">
             <KeyRound className="size-4 text-primary" />
-            <h2 className="text-base font-semibold text-foreground">Yeni şifre belirle</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">Yeni şifre belirle</h2>
           </div>
           {notice && (
-            <p role="status" className="text-xs text-muted-foreground">
+            <p role="status" className="text-sm text-muted-foreground">
               {notice}
             </p>
           )}
-          <label className="block space-y-1.5 text-sm font-medium text-foreground">
+          <label className="block space-y-1 text-sm text-muted-foreground">
             <span>Yeni şifre</span>
             <input
               type="password"
@@ -1486,7 +1451,7 @@ export default function Home() {
               className={glass.input}
             />
           </label>
-          <button type="submit" className={`${glass.btnPrimary} w-full py-2.5`}>
+          <button type="submit" className={`${glass.btnPrimary} w-full py-3.5`}>
             Şifreyi kaydet
           </button>
         </form>

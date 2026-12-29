@@ -71,38 +71,35 @@ export function NotificationSettings() {
   return (
     <div className={glass.card}>
       <div className={glass.cardHead}>
-        <div className="flex items-center gap-2">
-          <Bell className="size-4 text-muted-foreground" />
-          <h2 className="font-medium text-sm text-foreground">Günlük Hatırlatıcı</h2>
-        </div>
-        <span className={`text-xs font-medium ${enabled ? 'text-primary' : 'text-muted-foreground'}`}>
+        <h2 className={glass.title}>Günlük Hatırlatıcı</h2>
+        <span className={`text-sm ${enabled ? 'text-primary' : 'text-muted-foreground'}`}>
           {enabled ? 'Açık' : 'Kapalı'}
         </span>
       </div>
-      <div className="px-5 py-5 space-y-4">
-        <p className="text-xs leading-relaxed text-muted-foreground">
+      <div className="space-y-5">
+        <p className="text-base leading-relaxed text-muted-foreground">
           Seçtiğin saatte kısa bir bildirim gönderir. Uygulamayı günlerce açmasan da, yıl boyunca gelir.
         </p>
         {!problem ? <>
           <label className="flex items-center gap-3">
             <Clock className="size-4 text-primary" />
-            <span className="text-sm text-foreground">Hatırlatma saati</span>
+            <span className="text-base text-foreground">Hatırlatma saati</span>
             <input type="time" value={time} disabled={saving}
               onChange={event => setTime(event.target.value)}
               className={`${glass.input} ml-auto !w-auto min-w-28`} />
           </label>
           <button type="button" disabled={saving || !publicKey} onClick={enabled ? disable : enable}
-            className={`${enabled ? glass.btnSecondary : glass.btnPrimary} w-full py-2.5 inline-flex items-center justify-center gap-2`}>
+            className={`${enabled ? glass.btnSecondary : glass.btnPrimary} w-full sm:w-auto sm:mr-2 px-6 py-3 inline-flex items-center justify-center gap-2`}>
             {enabled ? <BellOff className="size-4" /> : <Bell className="size-4" />}
             {saving ? 'Kaydediliyor…' : enabled ? 'Bildirimleri kapat' : 'Bildirimleri aç'}
           </button>
-          {enabled && time !== savedTime && time && <button type="button" disabled={saving} onClick={enable} className={`${glass.btnPrimary} w-full py-2.5`}>
+          {enabled && time !== savedTime && time && <button type="button" disabled={saving} onClick={enable} className={`${glass.btnPrimary} w-full sm:w-auto sm:mr-2 px-6 py-3`}>
             Yeni saati kaydet
           </button>}
-          {enabled && <button type="button" disabled={saving} onClick={testNotification} className={`${glass.btnSecondary} w-full py-2.5 inline-flex items-center justify-center gap-2`}>
+          {enabled && <button type="button" disabled={saving} onClick={testNotification} className={`${glass.btnSecondary} w-full sm:w-auto sm:mr-2 px-6 py-3 inline-flex items-center justify-center gap-2`}>
             <Send className="size-4" /> Test bildirimi gönder
           </button>}
-        </> : <p className="rounded-xl bg-secondary border border-border px-3.5 py-3 text-xs text-muted-foreground">
+        </> : <p className="text-sm text-muted-foreground">
           {problem}
         </p>}
       </div>

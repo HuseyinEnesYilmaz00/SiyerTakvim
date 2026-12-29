@@ -1,9 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowLeft, CalendarPlus, Check, Download, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, Download, Plus, Save, Trash2 } from 'lucide-react';
 import { addDays, dayDate, hijriLabel, taskTitle, type Day, type Task } from '@/lib/planner';
 import { glass } from '@/lib/glass';
+import { longDate } from '@/lib/month-grid';
+import { Sky } from './sky';
 
 const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gece: 'Gece', gun_boyu: 'Gün boyu' } as const;
 
@@ -85,88 +87,87 @@ export function PlanEditor({
       ? { ...day, tasks: day.tasks.filter(task => task.id !== id) } : day));
   }
 
-  return <section className="max-w-6xl mx-auto space-y-5">
-    <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 px-1">
+  return <section className="max-w-6xl mx-auto space-y-10">
+    <Sky className="space-y-7">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">İki haftalık takvim</p>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground mt-0.5">Planını istediğin gibi düzenle</h1>
-        <p className="text-sm text-muted-foreground mt-1">Görev ekleyebilir, silebilir, zaman bloğunu veya gününü değiştirebilirsin.</p>
+        <p className="text-sm text-muted-foreground">İki haftalık takvim</p>
+        <h1 className="mt-1 text-4xl sm:text-5xl font-semibold leading-[1.08] tracking-tight text-foreground">Planını istediğin gibi düzenle</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted-foreground max-w-xl">Görev ekleyebilir, silebilir, zaman bloğunu veya gününü değiştirebilirsin.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onBack} className={`${glass.btnSecondary} px-3.5 py-2 inline-flex items-center gap-1.5`}>
+        <button type="button" onClick={onBack} className={`${glass.btnSecondary} px-5 py-2.5 inline-flex items-center gap-1.5`}>
           <ArrowLeft className="size-3.5" /> Geri
         </button>
-        <button type="button" onClick={() => exportCalendar(visible)} className={`${glass.btnSecondary} px-3.5 py-2 inline-flex items-center gap-1.5`}>
+        <button type="button" onClick={() => exportCalendar(visible)} className={`${glass.btnSecondary} px-5 py-2.5 inline-flex items-center gap-1.5`}>
           <Download className="size-3.5" /> Google Takvim’e aktar
         </button>
-        <button type="button" disabled={saving} onClick={() => onSave(draft)} className={`${glass.btnPrimary} px-4 py-2 inline-flex items-center gap-1.5`}>
+        <button type="button" disabled={saving} onClick={() => onSave(draft)} className={`${glass.btnPrimary} px-5 py-2.5 inline-flex items-center gap-1.5`}>
           <Save className="size-3.5" /> Değişiklikleri kaydet
         </button>
       </div>
-    </header>
+    </Sky>
 
-    <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-foreground flex items-start gap-2">
+    <div className="text-sm leading-relaxed text-muted-foreground flex items-start gap-2.5 max-w-2xl">
       <CalendarPlus className="size-4 text-primary shrink-0" />
       <span>Google Takvim düğmesi iki haftalık planı <strong>.ics</strong> olarak indirir. Dosyayı Google Takvim’de içe aktarabilirsin; Google hesabı erişimini uygulamayla paylaşman gerekmez.</span>
     </div>
 
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1.2fr)] gap-4 items-start">
-      <div className={`${glass.card} p-4 sm:p-5`}>
-        <div className="grid grid-cols-7 gap-1.5 mb-2">
-          {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(label => <span key={label} className="py-1 text-center text-[11px] font-medium text-muted-foreground">{label}</span>)}
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1.2fr)] gap-12 lg:gap-16 items-start">
+      <div className={glass.card}>
+        <div className="grid grid-cols-7 mb-1">
+          {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(label => <span key={label} className="py-1 text-center text-[13px] text-muted-foreground">{label}</span>)}
         </div>
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-y-2">
           {Array.from({ length: calendarOffset }).map((_, index) => <span key={`empty-${index}`} />)}
           {visible.map(day => {
             const selected = day.date === selectedDay?.date;
             const complete = day.tasks.length > 0 && day.tasks.every(task => task.done);
             return <button key={day.date} type="button" onClick={() => setSelectedDate(day.date)} aria-pressed={selected}
-              className={`relative min-h-16 rounded-xl border px-1 py-2 text-center transition active:scale-95 ${selected ? 'border-primary bg-primary text-primary-foreground shadow-md' : 'border-border bg-card text-foreground hover:border-primary/40'}`}>
-              <span className="block text-sm font-semibold">{dayDate(day.date).getDate()}</span>
-              <span className={`mt-0.5 block text-[9px] ${selected ? 'text-primary-foreground/75' : 'text-muted-foreground'}`}>{day.tasks.length} görev</span>
-              {complete && <Check className="mx-auto mt-1 size-3" />}
+              className="group flex flex-col items-center gap-1 cursor-pointer outline-none">
+              <span className={`size-11 rounded-full flex items-center justify-center text-base tabular-nums transition-colors group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring ${selected ? 'bg-primary text-primary-foreground font-semibold' : complete ? 'bg-primary/14 text-primary font-medium' : 'text-foreground group-hover:bg-primary/8'}`}>{dayDate(day.date).getDate()}</span>
+              <span className="text-xs text-muted-foreground"><span aria-hidden="true">{day.tasks.length}</span><span className="sr-only">{day.tasks.length} görev{complete ? ', tamamlandı' : ''}</span></span>
             </button>;
           })}
         </div>
-        <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">Düzenlemek istediğin güne dokun. Görevler yan tarafta açılır.</p>
+        <p className="mt-5 text-sm leading-relaxed text-muted-foreground">Günün altındaki sayı görev adedidir. Düzenlemek istediğin güne dokun.</p>
       </div>
 
-      {selectedDay && <article key={selectedDay.date} className={`${glass.card} lg:sticky lg:top-5`}>
+      {selectedDay && <article key={selectedDay.date} className={glass.card}>
         <div className={glass.cardHead}>
-          <div><h2 className="font-semibold text-sm text-foreground">{hijriLabel(selectedDay.date)}</h2><p className="text-[11px] text-muted-foreground">{selectedDay.date}</p></div>
-          <button type="button" onClick={() => addTask(selectedDay.date)} className={`${glass.btnSecondary} px-2.5 py-1.5 inline-flex items-center gap-1 text-xs`}>
+          <div><h2 className="text-xl font-semibold tracking-tight text-foreground">{longDate(selectedDay.date, { day: 'numeric', month: 'long', weekday: 'long' })}</h2><p className="text-sm text-muted-foreground mt-0.5">{hijriLabel(selectedDay.date)}</p></div>
+          <button type="button" onClick={() => addTask(selectedDay.date)} className={`${glass.btnSecondary} px-4 py-2.5 inline-flex items-center gap-1.5 shrink-0`}>
             <Plus className="size-3.5" /> Görev ekle
           </button>
         </div>
-        <div className="p-4 space-y-3">
-          {selectedDay.tasks.map(task => <div key={task.id} className="rounded-xl border border-border bg-card p-3 space-y-2.5">
+        <div className="divide-y divide-border">
+          {selectedDay.tasks.map(task => <div key={task.id} className="py-5 first:pt-0 space-y-3">
             <div className="flex gap-2">
-              <input aria-label="Görev adı" value={task.title ?? taskTitle(task)} onChange={event => updateTask(selectedDay.date, task.id, { title: event.target.value })} className={`${glass.input} flex-1`} />
-              <button type="button" aria-label="Görevi sil" onClick={() => removeTask(selectedDay.date, task.id)} className="size-9 rounded-lg border border-border text-muted-foreground hover:text-destructive inline-flex items-center justify-center">
+              <input aria-label="Görev adı" value={task.title ?? taskTitle(task)} onChange={event => updateTask(selectedDay.date, task.id, { title: event.target.value })} className={`${glass.input} flex-1 !font-medium`} />
+              <button type="button" aria-label="Görevi sil" onClick={() => removeTask(selectedDay.date, task.id)} className="size-11 shrink-0 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition cursor-pointer inline-flex items-center justify-center">
                 <Trash2 className="size-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <label className="text-[11px] text-muted-foreground space-y-1"><span>Zaman</span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
+              <label className="block text-[13px] text-muted-foreground"><span>Zaman</span>
                 <select value={task.period ?? 'gun_boyu'} onChange={event => updateTask(selectedDay.date, task.id, { period: event.target.value as Task['period'] })} className={glass.input}>
                   {Object.entries(periodLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
               </label>
-              <label className="text-[11px] text-muted-foreground space-y-1"><span>Tahmini süre (dk)</span>
+              <label className="block text-[13px] text-muted-foreground"><span>Tahmini süre (dk)</span>
                 <input type="number" min="1" max="360" value={task.minutes} onChange={event => updateTask(selectedDay.date, task.id, { minutes: Math.max(1, Number(event.target.value)) })} className={glass.input} />
               </label>
-              <label className="text-[11px] text-muted-foreground space-y-1"><span>Tarih</span>
+              <label className="block text-[13px] text-muted-foreground"><span>Tarih</span>
                 <select value={selectedDay.date} onChange={event => { moveTask(selectedDay.date, task.id, event.target.value); setSelectedDate(event.target.value); }} className={glass.input}>
                   {visibleDates.filter(date => draft.some(item => item.date === date)).map(date => <option key={date} value={date}>{date}</option>)}
                 </select>
               </label>
             </div>
           </div>)}
-          {!selectedDay.tasks.length && <p className="text-xs text-muted-foreground py-2">Bu güne henüz görev eklenmedi.</p>}
+          {!selectedDay.tasks.length && <p className="text-base text-muted-foreground">Bu güne henüz görev eklenmedi.</p>}
         </div>
       </article>}
     </div>
 
-    <button type="button" onClick={onPreferences} className={`${glass.btnSecondary} px-4 py-2`}>Hedef ve tercihleri değiştir</button>
+    <button type="button" onClick={onPreferences} className={`${glass.btnSecondary} px-5 py-3`}>Hedef ve tercihleri değiştir</button>
   </section>;
 }

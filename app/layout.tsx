@@ -3,7 +3,9 @@ import type { Metadata, Viewport } from 'next';
 import { Toaster } from 'sonner';
 import { ThemeChrome } from './components/theme-chrome';
 import { PwaInstall } from './components/pwa-install';
+import { skylineBoot } from '@/lib/skyline';
 import { RamadanEffects } from './components/ramadan-effects';
+import '@fontsource-variable/readex-pro/wght.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -15,11 +17,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Siyer Takvim', statusBarStyle: 'default' },
 };
 export const viewport: Viewport = { themeColor: [
-  { media: '(prefers-color-scheme: light)', color: '#edf5fb' },
-  { media: '(prefers-color-scheme: dark)', color: '#101b25' },
+  { media: '(prefers-color-scheme: light)', color: '#c9e3f5' },
+  { media: '(prefers-color-scheme: dark)', color: '#0f1c3f' },
 ] };
 
-const themeBoot = `(function(){try{var s=localStorage.getItem('siyer-color-mode');var d=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.colorMode=d;document.documentElement.style.colorScheme=d}catch(e){}})()`;
+const themeBoot = `(function(){${skylineBoot}try{var s=localStorage.getItem('siyer-color-mode');var d=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.colorMode=d;document.documentElement.style.colorScheme=d}catch(e){}var h=new Date().getHours();document.documentElement.dataset.sky=h<5?'night':h<8?'dawn':h<16?'day':h<19?'dusk':'night'})()`;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="tr" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeBoot }} /></head><body suppressHydrationWarning>

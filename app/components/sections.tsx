@@ -8,11 +8,10 @@ import {
   Calendar,
   CalendarCheck,
   CheckCircle2,
-  CircleHelp,
+  ChevronRight,
   Flame,
   LogIn,
   LogOut,
-  MessageSquare,
   Moon,
   RotateCcw,
   Send,
@@ -26,7 +25,9 @@ import { badgeDefinitions, badgeStats } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
 import { glass } from '@/lib/glass';
 import { NotificationSettings } from './notification-settings';
-import { ThemeToggle } from './theme-chrome';
+import { SkylinePicker, ThemeToggle } from './theme-chrome';
+import { JourneyMap } from './journey-map';
+import { Sky } from './sky';
 
 export const tabs = [
   { id: 'calendar', title: 'Takvim', icon: Calendar },
@@ -52,11 +53,10 @@ export function Dock({
           backgroundColor: 'var(--dock-bg)',
           backdropFilter: 'blur(10px) saturate(210%) contrast(105%)',
           WebkitBackdropFilter: 'blur(24px) saturate(210%) contrast(105%)',
-          border: '1px solid var(--dock-border)',
           boxShadow: 'var(--dock-shadow)',
         }}
       >
-        <div className="relative flex items-center w-full h-[44px]">
+        <div className="relative flex items-center w-full h-12">
           {tabs.map((item) => {
             const aktif = selected === item.id;
             const Ikon = item.icon;
@@ -74,10 +74,7 @@ export function Dock({
                     layoutId="siyer-active-mercury"
                     className="absolute inset-0 rounded-full z-0"
                     style={{
-                      backgroundColor: 'rgba(var(--tema-accent-rgb), 0.20)',
-                      border: '1px solid rgba(var(--tema-accent-rgb), 0.35)',
-                      boxShadow:
-                        '0 2px 8px rgba(0, 0, 0, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+                      backgroundColor: 'rgba(var(--tema-accent-rgb), 0.14)',
                     }}
                     transition={{ type: 'spring', stiffness: 350, damping: 28 }}
                   />
@@ -94,7 +91,7 @@ export function Dock({
                     }}
                   />
                   <span
-                    className={`text-[10px] tracking-tight leading-none text-center whitespace-nowrap transition-all duration-200 ${
+                    className={`text-[11px] leading-none text-center whitespace-nowrap transition-all duration-200 ${
                       aktif ? 'font-semibold' : 'font-medium'
                     }`}
                     style={{
@@ -136,10 +133,8 @@ export function Profile({
     earned: badge.earned(stats),
     icon: badge.category === 'task' ? Sparkles : badge.category === 'day' ? Moon :
       badge.category === 'streak' ? Flame : Award,
-    renk: badge.category === 'task' ? 'text-emerald-600 bg-emerald-50 border-emerald-200/70' :
-      badge.category === 'day' ? 'text-amber-600 bg-amber-50 border-amber-200/70' :
-      badge.category === 'streak' ? 'text-orange-500 bg-orange-50 border-orange-200/70' :
-      'text-violet-600 bg-violet-50 border-violet-200/70',
+    renk: badge.category === 'task' ? 'badge-task' : badge.category === 'day' ? 'badge-day' :
+      badge.category === 'streak' ? 'badge-streak' : 'badge-note',
   }));
 
   const earnedCount = badges.filter((badge) => badge.earned).length;
@@ -159,19 +154,15 @@ export function Profile({
     : 'ST';
 
   return (
-    <section className="max-w-3xl mx-auto space-y-5">
-      {/* Profil Üst Kartı */}
-      <div className={glass.card}>
-        <div className="px-5 py-5 flex items-center gap-4">
-          
-          <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Yolculuğum
-            </p>
-            <h1 className="text-base font-semibold text-foreground truncate">
+    <section className="max-w-2xl mx-auto space-y-14">
+      <Sky className="!max-w-[45rem]">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">Yolculuğum</p>
+            <h1 className="mt-1 text-[2.5rem] sm:text-6xl font-semibold leading-[1.1] tracking-tight text-foreground break-words">
               {email ? name || 'Hesabım' : 'Misafir'}
             </h1>
-            <p className="text-xs text-muted-foreground truncate mt-0.5">
+            <p className="mt-1.5 text-sm text-muted-foreground break-words">
               {email || 'Planını ve rozetlerini kaydetmek için giriş yap.'}
             </p>
           </div>
@@ -179,64 +170,61 @@ export function Profile({
             <button
               type="button"
               onClick={onSignOut ?? onSignIn}
-              className={`${glass.btnSecondary} px-3.5 py-2 inline-flex items-center gap-1.5 shrink-0`}
+              className={`${glass.btnQuiet} -mt-3 -mr-3 px-3 min-h-11 inline-flex items-center gap-1.5 shrink-0`}
             >
-              {email ? <LogOut className="size-3.5" /> : <LogIn className="size-3.5" />}
+              {email ? <LogOut className="size-4" /> : <LogIn className="size-4" />}
               <span>{email ? 'Çıkış yap' : 'Giriş yap'}</span>
             </button>
           )}
         </div>
-      </div>
+
+        {/* İstatistikler */}
+        <dl className="mt-9 flex flex-wrap gap-x-10 sm:gap-x-16 gap-y-5">
+          {[
+            { label: 'Tamamlanan', value: stats.completedTasks },
+            { label: 'Devam zinciri', value: stats.streak },
+            { label: 'Rozet', value: earnedCount },
+          ].map((stat) => (
+            <div key={stat.label} className="flex flex-col-reverse justify-end">
+              <dt className="text-sm text-muted-foreground mt-1.5">{stat.label}</dt>
+              <dd className="text-4xl font-light tabular-nums text-foreground leading-none">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Sky>
+
+      <JourneyMap days={days} />
 
       <div className={glass.card}>
-        <div className={glass.cardHead}>
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="size-4 text-muted-foreground" />
-            <h2 className="font-medium text-sm text-foreground">Plan ve görünüm</h2>
-          </div>
-        </div>
-        <div className="px-5 py-4 space-y-3">
+        <h2 className={`${glass.title} mb-2`}>Plan ve görünüm</h2>
+        <div className="divide-y divide-border">
           <ThemeToggle />
-          {planActions && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" disabled={planActions.saving} onClick={planActions.onEdit} className={`${glass.btnSecondary} px-3.5 py-2.5 inline-flex items-center justify-center gap-1.5`}>
-              <SlidersHorizontal className="size-3.5" /> Planı düzenle
+          <SkylinePicker />
+          {planActions && <>
+            <button type="button" disabled={planActions.saving} onClick={planActions.onEdit} className="flex w-full items-center gap-3.5 min-h-14 text-base text-left cursor-pointer disabled:opacity-50 text-foreground">
+              <SlidersHorizontal className="size-5 text-muted-foreground" /> Planı düzenle
+              <ChevronRight className="size-4 ml-auto text-muted-foreground" />
             </button>
-            <button type="button" disabled={planActions.saving} onClick={planActions.onRebuild} className={`${glass.btnSecondary} px-3.5 py-2.5 inline-flex items-center justify-center gap-1.5`}>
-              <RotateCcw className="size-3.5" /> Yeniden oluştur
+            <button type="button" disabled={planActions.saving} onClick={planActions.onRebuild} className="flex w-full items-center gap-3.5 min-h-14 text-base text-left cursor-pointer disabled:opacity-50 text-foreground">
+              <RotateCcw className="size-5 text-muted-foreground" /> Yeniden oluştur
+              <ChevronRight className="size-4 ml-auto text-muted-foreground" />
             </button>
-            <button type="button" disabled={planActions.saving} onClick={planActions.onDelete} className="sm:col-span-2 rounded-xl border border-destructive/25 bg-destructive/5 px-3.5 py-2.5 text-xs font-medium text-destructive inline-flex items-center justify-center gap-1.5 hover:bg-destructive/10">
-              <Trash2 className="size-3.5" /> Planı tamamen sil
+            <button type="button" disabled={planActions.saving} onClick={planActions.onDelete} className="flex w-full items-center gap-3.5 min-h-14 text-base text-left cursor-pointer disabled:opacity-50 text-destructive">
+              <Trash2 className="size-5" /> Planı tamamen sil
             </button>
-          </div>}
+          </>}
         </div>
-      </div>
-
-      {/* İstatistikler */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: 'Tamamlanan', value: stats.completedTasks },
-          { label: 'Devam Zinciri', value: stats.streak },
-          { label: 'Rozetler', value: earnedCount },
-        ].map((stat) => (
-          <div key={stat.label} className={`${glass.card} px-4 py-4 text-center`}>
-            <p className="text-2xl font-semibold text-primary leading-none">{stat.value}</p>
-            <p className="text-xs text-muted-foreground mt-1.5">{stat.label}</p>
-          </div>
-        ))}
       </div>
 
       {/* Rozetlerim */}
       <div className={glass.card}>
         <div className={glass.cardHead}>
-          <div className="flex items-center gap-2">
-            <Award className="size-4 text-muted-foreground" />
-            <h2 className="font-medium text-sm text-foreground">Rozetlerim</h2>
-          </div>
-          <span className="text-xs text-muted-foreground">
+          <h2 className={glass.title}>Rozetlerim</h2>
+          <span className="text-sm text-muted-foreground">
             {earnedCount} / {badges.length}
           </span>
         </div>
-        <div className="px-5 py-4 flex flex-wrap gap-2.5">
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-x-2 gap-y-5 -mx-1">
           {badges.map((badge) => {
             const Ikon = badge.icon;
             return (
@@ -250,14 +238,14 @@ export function Profile({
                     earned: badge.earned,
                   })
                 }
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border backdrop-blur-sm transition-all duration-200 active:scale-95 hover:opacity-85 cursor-pointer ${
-                  badge.earned
-                    ? badge.renk
-                    : 'text-muted-foreground bg-secondary border-border'
-                }`}
+                className="flex flex-col items-center gap-2 text-center cursor-pointer"
               >
-                <Ikon className="size-3.5" />
-                <span>{badge.title}</span>
+                <span className={`badge-disc ${badge.earned ? badge.renk : ''}`}>
+                  <Ikon className="size-6" strokeWidth={1.5} />
+                </span>
+                <span className={`text-xs leading-tight ${badge.earned ? 'text-foreground' : 'text-muted-foreground'}`}>
+                  {badge.title}{!badge.earned && <span className="sr-only"> (henüz kazanılmadı)</span>}
+                </span>
               </button>
             );
           })}
@@ -267,24 +255,19 @@ export function Profile({
       {/* Kadınlara özel seri koruma tercihi */}
       {cycleMode && (
         <div className={glass.card}>
-          <div className={glass.cardHead}>
-            <div className="flex items-center gap-2">
-              <Moon className="size-4 text-muted-foreground" />
-              <h2 className="font-medium text-sm text-foreground">Plan Tercihleri</h2>
-            </div>
-          </div>
-          <div className="px-5 py-4">
+          <h2 className={`${glass.title} mb-4`}>Plan Tercihleri</h2>
+          <div>
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
                 checked={cycleMode.active}
                 disabled={cycleMode.saving}
                 onChange={(event) => cycleMode.onChange(event.target.checked)}
-                className="mt-0.5 size-4 rounded accent-primary cursor-pointer"
+                className="mt-0.5 size-5 shrink-0 accent-primary cursor-pointer"
               />
               <div>
-                <span className="text-sm font-medium text-foreground block">Seri Koruma Modu</span>
-                <span className="text-xs text-muted-foreground block mt-0.5 leading-relaxed">
+                <span className="text-base text-foreground block">Seri Koruma Modu</span>
+                <span className="text-sm text-muted-foreground block mt-1 leading-relaxed">
                   Kadınlara özel dönemlerde uygulanmayan namaz, Kur&apos;an tilaveti ve oruç gibi
                   görevleri geçici olarak durdurur; devam zincirini korur. Delâilü&apos;l-Hayrât,
                   istiğfar, kitap, sohbet ve diğer uygun görevlerin devam eder. Sen kapatana kadar açık kalır.
@@ -295,15 +278,13 @@ export function Profile({
         </div>
       )}
 
-      {/* Geri Bildirim */}
-      <div className={glass.card}>
-        <div className="px-5 py-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <CircleHelp className="size-4 text-primary" />
-            <div><p className="text-sm font-medium text-foreground">Uygulama tanıtımı</p><p className="text-xs text-muted-foreground mt-0.5">Günüm, takvim, rozet ve bildirimleri yeniden göster.</p></div>
-          </div>
-          <button type="button" onClick={() => window.dispatchEvent(new Event('siyer:tour-open'))} className={`${glass.btnSecondary} px-3.5 py-2 shrink-0`}>Turu aç</button>
+      {/* Uygulama tanıtımı */}
+      <div className="flex items-center justify-between gap-5">
+        <div>
+          <h2 className={glass.title}>Uygulama tanıtımı</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground mt-1">Günüm, takvim, rozet ve bildirimleri yeniden göster.</p>
         </div>
+        <button type="button" onClick={() => window.dispatchEvent(new Event('siyer:tour-open'))} className={`${glass.btnSecondary} px-5 py-2.5 shrink-0`}>Turu aç</button>
       </div>
 
       {/* Bildirimler */}
@@ -316,17 +297,17 @@ export function Profile({
         <div className={glass.overlay} onClick={() => setSecilenRozet(null)}>
           <div className={glass.modal} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="font-medium text-sm text-foreground">{secilenRozet.title}</h3>
+              <h3 className="text-xl font-semibold tracking-tight text-foreground">{secilenRozet.title}</h3>
               <button
                 type="button"
                 onClick={() => setSecilenRozet(null)}
-                className="text-muted-foreground hover:text-foreground text-sm transition cursor-pointer"
+                className="text-muted-foreground hover:text-foreground size-11 -m-2 text-sm transition cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <p className="text-sm text-muted-foreground">{secilenRozet.description}</p>
-            <p className="text-xs font-medium mt-3 text-primary">
+            <p className="text-base text-muted-foreground">{secilenRozet.description}</p>
+            <p className="text-sm font-medium mt-4 text-primary">
               {secilenRozet.earned ? '✓ Bu rozeti kazandın' : 'Henüz kazanılmadı'}
             </p>
           </div>
@@ -387,13 +368,8 @@ function GeriBildirimKarti() {
 
   return (
     <div className={glass.card}>
-      <div className={glass.cardHead}>
-        <div className="flex items-center gap-2">
-          <MessageSquare className="size-4 text-muted-foreground" />
-          <h2 className="font-medium text-sm text-foreground">Geri Bildirim</h2>
-        </div>
-      </div>
-      <div className="px-5 py-5">
+      <h2 className={`${glass.title} mb-4`}>Geri Bildirim</h2>
+      <div>
         {gonderildi ? (
           <div className="flex flex-col items-center text-center gap-3 py-6">
             <CheckCircle2 className="size-9 text-primary" />
@@ -411,7 +387,7 @@ function GeriBildirimKarti() {
           </div>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground mb-3">
+            <p className="text-base leading-relaxed text-muted-foreground mb-3">
               Bir hata mı gördün, bir şey mi çalışmıyor, ya da aklına bir öneri mi geldi? Anonim bir şekilde rahatça yaz.
             </p>
             <textarea

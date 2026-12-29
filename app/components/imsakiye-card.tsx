@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { isRamadan } from '@/lib/hijri';
-import { LocateFixed, MoonStar, Sunrise } from 'lucide-react';
+import { LocateFixed, MoonStar } from 'lucide-react';
+import { glass } from '@/lib/glass';
 
 type StoredLocation = { lat: number; lon: number };
 type Times = { imsak: string; aksam: string; timezone?: string };
@@ -46,17 +47,13 @@ export function ImsakiyeCard({ date }: { date: string }) {
     }, () => { setLoading(false); setError('Konum izni verilmedi. Tarayıcı ayarlarından açabilirsin.'); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 86_400_000 });
   }
 
-  return <div className="relative z-10">
-    <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200/90"><MoonStar className="size-3.5" /> {isRamadan(date) ? 'Ramazan' : 'Bugün oruç günü'}</p>
-    <h1 className="mt-1.5 text-2xl font-bold tracking-tight">İmsakiye</h1>
-    {times ? <div className="mt-4 grid max-w-sm grid-cols-2 gap-3">
-      <div className="rounded-xl border border-white/20 bg-white/10 p-3"><span className="flex items-center gap-1.5 text-xs text-white/75"><Sunrise className="size-3.5" /> İmsak</span><strong className="mt-1 block text-xl">{times.imsak}</strong></div>
-      <div className="rounded-xl border border-white/20 bg-white/10 p-3"><span className="flex items-center gap-1.5 text-xs text-white/75"><MoonStar className="size-3.5" /> Akşam ezanı</span><strong className="mt-1 block text-xl">{times.aksam}</strong></div>
-    </div> : <div className="mt-3">
-      <p className="max-w-md text-sm text-white/80">Bulunduğun konuma göre imsak ve akşam ezanı saatlerini gösterelim.</p>
-      <button type="button" disabled={loading} onClick={requestLocation} className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20"><LocateFixed className="size-3.5" /> {loading ? 'Vakitler alınıyor…' : 'Konumumu kullan'}</button>
-    </div>}
-    {error && <p className="mt-2 text-xs text-amber-100">{error}</p>}
-    <p className="mt-2 text-[10px] text-white/60">Vakitler Diyanet hesaplama yöntemiyle yaklaşık olarak hesaplanır.</p>
-  </div>;
+  return <section aria-label="İmsakiye" className="flex flex-wrap items-center gap-x-10 gap-y-3">
+    <p className="inline-flex items-center gap-2 text-base font-medium text-foreground"><MoonStar className="size-5 text-[var(--gold-text)]" strokeWidth={1.75} /> {isRamadan(date) ? 'Ramazan' : 'Bugün oruç günü'}</p>
+    {times ? <dl className="flex gap-x-8">
+      <div className="flex items-baseline gap-2"><dt className="text-sm text-muted-foreground">İmsak</dt><dd className="text-2xl tabular-nums text-foreground">{times.imsak}</dd></div>
+      <div className="flex items-baseline gap-2"><dt className="text-sm text-muted-foreground">Akşam ezanı</dt><dd className="text-2xl tabular-nums text-foreground">{times.aksam}</dd></div>
+    </dl> : <button type="button" disabled={loading} onClick={requestLocation} className={`${glass.btnSecondary} inline-flex items-center gap-2 px-5 min-h-11`}><LocateFixed className="size-4" /> {loading ? 'Vakitler alınıyor…' : 'Konumuma göre vakitleri göster'}</button>}
+    {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+    {times && <p className="w-full text-[13px] text-muted-foreground">Vakitler Diyanet hesaplama yöntemiyle yaklaşık olarak hesaplanır.</p>}
+  </section>;
 }

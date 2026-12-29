@@ -21,32 +21,32 @@ export function TimeBlocks({
 
   return (
     <fieldset className="space-y-3 my-4 border-0 p-0 min-w-0">
-      <legend className="text-sm font-medium text-foreground flex items-center gap-1.5 mb-2">
-        <Clock className="size-3.5 text-muted-foreground" />
+      <legend className="text-xl font-semibold tracking-tight text-foreground flex items-center gap-2 mb-2">
+        <Clock className="size-5 text-muted-foreground" />
         <span>{label}</span>
       </legend>
 
       {blocks.map((block, index) => (
         <div
           key={index}
-          className="rounded-xl border border-border bg-card p-3.5 space-y-3"
+          className="py-4 space-y-2 border-b border-border"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {index + 1}. zaman aralığı
             </span>
             <button
               type="button"
               onClick={() => onChange(blocks.filter((_, i) => index !== i))}
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-destructive transition cursor-pointer"
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive transition cursor-pointer"
             >
               <Trash2 className="size-3.5" />
               <span>Kaldır</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-3 [&>label:first-child]:col-span-2 sm:[&>label:first-child]:col-span-1">
+            <label className="block space-y-1 text-sm text-muted-foreground">
               <span>Gün</span>
               <select
                 value={block.weekday}
@@ -61,7 +61,7 @@ export function TimeBlocks({
               </select>
             </label>
 
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+            <label className="block space-y-1 text-sm text-muted-foreground">
               <span>Başlangıç</span>
               <input
                 required
@@ -72,7 +72,7 @@ export function TimeBlocks({
               />
             </label>
 
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
+            <label className="block space-y-1 text-sm text-muted-foreground">
               <span>Bitiş</span>
               <input
                 required
@@ -92,7 +92,7 @@ export function TimeBlocks({
           onClick={() =>
             onChange([...blocks, { weekday: 1, start: '09:00', end: '10:00' }])
           }
-          className={`${glass.btnSecondary} px-3.5 py-2 inline-flex items-center gap-1.5`}
+          className={`${glass.btnSecondary} px-5 py-2.5 inline-flex items-center gap-1.5`}
         >
           <Plus className="size-3.5" />
           <span>{addLabel}</span>
