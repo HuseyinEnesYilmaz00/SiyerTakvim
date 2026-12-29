@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { isRamadan } from '@/lib/hijri';
 import { LocateFixed, MoonStar, Sunrise } from 'lucide-react';
 import { glass } from '@/lib/glass';
 
@@ -47,7 +48,7 @@ export function ImsakiyeCard({ date }: { date: string }) {
   }
 
   return <div>
-    <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><MoonStar className="size-4 text-[var(--gold-text)]" /> Bugün oruç günü</p>
+    <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><MoonStar className="size-4 text-[var(--gold-text)]" /> {isRamadan(date) ? 'Ramazan' : 'Bugün oruç günü'}</p>
     <h1 className="mt-1 text-[2.5rem] sm:text-6xl font-semibold leading-[1.05] tracking-tight text-foreground">İmsakiye</h1>
     {times ? <dl className="mt-7 flex flex-wrap gap-x-14 gap-y-5">
       <div><dt className="flex items-center gap-1.5 text-sm text-muted-foreground"><Sunrise className="size-4" /> İmsak</dt><dd className="mt-1 text-4xl font-light tabular-nums text-foreground">{times.imsak}</dd></div>

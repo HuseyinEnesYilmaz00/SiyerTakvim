@@ -9,6 +9,7 @@ import {
   Feather,
   Lock,
   Moon,
+  MoonStar,
   Sparkles,
   Sun,
   Sunrise,
@@ -16,18 +17,15 @@ import {
   Waves,
 } from 'lucide-react';
 import {
-  addDays,
   availableTasks,
   dayDate,
   hijriLabel,
   lightenableTask,
-  season,
-  seasonEnd,
-  seasonStart,
   taskAmount,
   taskTitle,
   type Day,
 } from '@/lib/planner';
+import { ramadanStartFor } from '@/lib/hijri';
 import type { BadgeDefinition } from '@/lib/badges';
 import { glass } from '@/lib/glass';
 import { Moon as MoonPhase } from './moon';
@@ -58,17 +56,17 @@ export function MyDay({
     ['sabah', 'Sabah', Sunrise],
     ['ogle', 'Öğle', Sun],
     ['aksam', 'Akşam', Sunset],
+    ['gece', 'Gece', MoonStar],
     ['gun_boyu', 'Gün boyu', Clock],
   ] as const;
-  const upcoming = today < seasonStart;
   const lighten =
     day &&
     !day.lightened &&
-    addDays(day.date, 4) < seasonEnd &&
     tasks.some(lightenableTask);
 
   const future = Boolean(day && day.date > today);
-  const ramadanStarted = today >= season[2].start;
+  // Not, yazıldığı günü izleyen Ramazan'da açılır; Ramazan'da yazılan not hemen okunabilir.
+  const ramadanStarted = Boolean(day && today >= ramadanStartFor(day.date));
   const reflectionSealed = Boolean(day?.reflection);
 
   function completeTask(id: string, done: boolean) {
@@ -161,7 +159,7 @@ export function MyDay({
       {/* Yapılacaklar: sabahtan akşama tek bir akış */}
       <article className={glass.card}>
         <div className="flex items-baseline justify-between gap-4 mb-6">
-          <h2 className={glass.title}>{upcoming ? 'İlk günün planı' : 'Yapılacaklar'}</h2>
+          <h2 className={glass.title}>Yapılacaklar</h2>
           {day?.startTime && <span className="text-sm text-muted-foreground">Başlangıç: {day.startTime}</span>}
         </div>
 

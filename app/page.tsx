@@ -28,9 +28,9 @@ import {
   makePlan,
   planCoverageIssues,
   addDays,
-  seasonStart,
-  seasonEnd,
-  dayOffset,
+  markEditedDays,
+  mergePlan,
+  PLAN_VERSION,
   periods,
   lightenDay,
   taskTitle,
@@ -41,7 +41,9 @@ import {
   type PlanStrategy,
   type Profile as PlanProfile,
 } from '@/lib/planner';
-import { targetUnitLabels, type ActivityTarget, type TargetUnit } from '@/lib/activity-catalog';
+import { selectableGoals, targetUnitLabels, type ActivityTarget, type TargetUnit } from '@/lib/activity-catalog';
+import { buildPlanningInput } from '@/lib/planning-input';
+import { buildRuleStrategy } from '@/lib/plan-strategy';
 import { pendingEmailDraftKey, signupError } from '@/lib/registration';
 import { weeklyAdaptation, weeklyReviewMessage } from '@/lib/weekly-adaptation';
 import { newlyEarnedBadges } from '@/lib/badges';
@@ -76,10 +78,12 @@ const mondayThursday = [
 ] as const;
 
 function proposedPlan(profile: PlanProfile, start: string) {
-  return makePlan(profile, start, dayOffset(seasonEnd, seasonStart));
+  return makePlan(profile, start);
 }
 
-async function withPlanStrategy(profile: PlanProfile): Promise<PlanProfile> {
+async function withPlanStrategy(input: PlanProfile): Promise<PlanProfile> {
+  // Sunucu yanıt vermezse plan yine kullanıcının düzenine göre kurallı stratejiyle başlar.
+  const profile = { ...input, planVersion: PLAN_VERSION, strategy: buildRuleStrategy(buildPlanningInput(input)) };
   if (!supabase) return profile;
   try {
     const { data } = await supabase.auth.getSession();
@@ -89,6 +93,7 @@ async function withPlanStrategy(profile: PlanProfile): Promise<PlanProfile> {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ profile }),
+      signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) return profile;
     const result = (await response.json()) as { strategy?: PlanStrategy };
@@ -161,6 +166,7 @@ function Survey({
   const [error, setError] = useState('');
   const [habits, setHabits] = useState<Habit[]>(initial.habits ?? []);
   const [blocks, setBlocks] = useState(initial.commitments ?? []);
+  const [ramadanFast, setRamadanFast] = useState(initial.ramadanFast !== false);
   const [selectedGoals, setSelectedGoals] = useState<Goal[]>(initial.goals);
   const [targets, setTargets] = useState<NonNullable<PlanProfile['targets']>>(
     initial.targets ?? {}
@@ -206,6 +212,7 @@ function Survey({
       goals,
       targets: selectedTargets,
       habits: cleaned,
+      ramadanFast,
       commitments: blocks,
       gender: (data.get('gender') || initial.gender) as PlanProfile['gender'],
       currentRoutine: data.get('routine') as PlanProfile['currentRoutine'],
@@ -217,7 +224,7 @@ function Survey({
 
   return (
     <form className={glass.card} onSubmit={submit}>
-      <h2 className={`${glass.title} mb-6`}>Üç Aylar planın</h2>
+      <h2 className={`${glass.title} mb-6`}>Planın</h2>
 
       <div className="space-y-10">
         {!initial.gender || initial.gender === 'belirtmem' ? (
@@ -235,7 +242,7 @@ function Survey({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6">
           <label className="block space-y-1 text-sm text-muted-foreground">
-            <span>Üç Ayları nasıl değerlendirmek istiyorsun?</span>
+            <span>Bu planla ne yapmak istiyorsun?</span>
             <select
               name="intention"
               defaultValue={initial.intention ?? 'devam'}
@@ -243,7 +250,7 @@ function Survey({
             >
               <option value="basla">Küçük adımlarla yeni bir düzen kurmak</option>
               <option value="devam">Mevcut alışkanlıklarımı sürdürmek</option>
-              <option value="gelistir">Alışkanlıklarımı Ramazan’a doğru geliştirmek</option>
+              <option value="gelistir">Alışkanlıklarımı geliştirmek</option>
             </select>
           </label>
 
@@ -274,7 +281,7 @@ function Survey({
             Programa eklemek istediklerin
           </legend>
           <div className="flex flex-wrap gap-2">
-            {(Object.keys(catalog) as Goal[]).map((goal) => {
+            {selectableGoals.map((goal) => {
               const checked = selectedGoals.includes(goal);
               return (
                 <label
@@ -305,6 +312,16 @@ function Survey({
               );
             })}
           </div>
+
+          <label className="flex items-center gap-3 min-h-11 text-base text-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ramadanFast}
+              onChange={(event) => setRamadanFast(event.target.checked)}
+              className="size-5 rounded accent-primary cursor-pointer"
+            />
+            <span>Ramazan gelince oruç takibini plana ekle</span>
+          </label>
 
           <div className="divide-y divide-border pt-4">
             {selectedGoals.map((goal) => {
@@ -807,7 +824,7 @@ function Account() {
       <Sky className="flex flex-col items-center text-center !pt-24 sm:!pt-28">
         <BrandVideo className="brand-video-login" />
         <p className="text-base text-muted-foreground">
-          Üç Aylar için kişisel manevi gelişim planın.
+          Yıl boyu kişisel manevi gelişim planın.
         </p>
       </Sky>
       <div className="w-full max-w-sm mx-auto pt-6">
@@ -922,8 +939,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
   const [weeklyNotice, setWeeklyNotice] = useState('');
   const [reload, setReload] = useState(0);
   const today = dateKey(new Date());
-  const journeyToday =
-    today < seasonStart ? seasonStart : today >= seasonEnd ? addDays(seasonEnd, -1) : today;
+  const journeyToday = today;
   const [selectedDate, setSelectedDate] = useState(journeyToday);
 
   useEffect(() => {
@@ -960,7 +976,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                 const start = dateKey(new Date());
                 const profile = await withPlanStrategy({
                   ...pending.profile,
-                  rampStart: start < seasonStart ? seasonStart : start,
+                  rampStart: start,
                 });
                 const days = proposedPlan(profile, start);
                 if (days.length) {
@@ -1024,7 +1040,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
     if (!adapted) return;
     void (async () => {
       if (await save({ profile: adapted.profile, days: adapted.days })) {
-        setWeeklyNotice(weeklyReviewMessage(adapted.review));
+        setWeeklyNotice(adapted.review ? weeklyReviewMessage(adapted.review) : '');
       }
     })();
     // A saved weekly review makes the next revision a no-op for this effect.
@@ -1036,7 +1052,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
     setPlanning(true);
     const planningStartedAt = Date.now();
     const keepLoaderVisible = async () => {
-      const remaining = 1400 - (Date.now() - planningStartedAt);
+      const remaining = 500 - (Date.now() - planningStartedAt);
       if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
     };
     const completedToday = journey?.days.some(
@@ -1047,15 +1063,10 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
     const key = dateKey(start);
     const revisedProfile = await withPlanStrategy({
       ...profile,
-      rampStart: profile.rampStart ?? (key < seasonStart ? seasonStart : key),
+      rampStart: profile.rampStart ?? key,
     });
-    const days = proposedPlan(revisedProfile, key);
-    if (!days.length) {
-      await keepLoaderVisible();
-      setError('Bu Üç Aylar dönemi sona erdi.');
-      setPlanning(false);
-      return;
-    }
+    // Yeniden oluşturma elle yapılan değişiklikleri bırakır ama günün notunu korur.
+    const days = mergePlan(journey?.days ?? [], proposedPlan(revisedProfile, key), false);
     const coverage = planCoverageIssues(revisedProfile, days);
     if (coverage.length) {
       await keepLoaderVisible();
@@ -1285,7 +1296,8 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                 saving={saving}
                 onBack={() => setView(draft ? 'preview' : 'day')}
                 onPreferences={() => setView('survey')}
-                onSave={(days) => {
+                onSave={(edited) => {
+                  const days = markEditedDays(draft?.days ?? journey!.days, edited);
                   if (draft) {
                     setDraft({ ...draft, days });
                     setView('preview');
@@ -1303,7 +1315,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
             ) : view === 'calendar' ? (
               <Calendar
                 today={today}
-                initialDate={currentDate >= seasonEnd ? addDays(seasonEnd, -1) : currentDate}
+                initialDate={currentDate}
                 days={journey?.days}
                 onOpenDay={(date) => {
                   setSelectedDate(date);

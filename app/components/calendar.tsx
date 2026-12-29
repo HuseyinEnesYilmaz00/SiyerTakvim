@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
+  Calendar as CalendarIcon,
   Check,
   ChevronLeft,
   ChevronRight,
   MoonStar,
+  Sparkles,
 } from 'lucide-react';
 import {
   addDays,
@@ -15,18 +17,23 @@ import {
   dayDate,
   dayOffset,
   hijriLabel,
-  season,
-  seasonEnd,
-  seasonMonth,
-  seasonStart,
   taskTitle,
   type Day,
 } from '@/lib/planner';
+import { fastingGoals } from '@/lib/activity-catalog';
+import {
+  hijriDate,
+  hijriMonths,
+  hijriMonthStart,
+  isRamadan,
+  nextHijriMonthStart,
+  previousHijriMonthStart,
+  ramadanStartFor,
+  RECEP,
+  SEVVAL,
+} from '@/lib/hijri';
 import { glass } from '@/lib/glass';
 import { specialDayFor } from '@/lib/special-days';
-import { Moon } from './moon';
-import { Sky } from './sky';
-import { arabicMonths } from '@/lib/arabic-months';
 import { ImsakiyeCard } from './imsakiye-card';
 
 const weekdays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -43,127 +50,144 @@ export function Calendar({
   onOpenDay: (date: string) => void;
 }) {
   const [selected, setSelected] = useState(initialDate);
-  const monthIndex = seasonMonth(selected);
-  const month = season[monthIndex];
-  const nextMonth = season[monthIndex + 1]?.start ?? addDays(seasonEnd, 3);
-  const calendarLabel = (date: string) => date >= seasonEnd
-    ? `${dayOffset(date, seasonEnd) + 1} Şevval 1448`
-    : hijriLabel(date);
-  const offset = (dayDate(month.start).getUTCDay() + 6) % 7;
+  const monthStart = hijriMonthStart(selected);
+  const nextMonth = nextHijriMonthStart(selected);
+  const offset = (dayDate(monthStart).getUTCDay() + 6) % 7;
   const dates = [
     ...Array<string | null>(offset).fill(null),
-    ...Array.from({ length: dayOffset(nextMonth, month.start) }, (_, index) =>
-      addDays(month.start, index)
+    ...Array.from({ length: dayOffset(nextMonth, monthStart) }, (_, index) =>
+      addDays(monthStart, index)
     ),
   ];
 
-  const previous = season[monthIndex - 1]?.start;
-  const next = season[monthIndex + 1]?.start;
+  const previous = previousHijriMonthStart(selected);
   const dayMap = new Map(days.map((day) => [day.date, day]));
   const selectedDay = dayMap.get(selected);
   const selectedTasks = selectedDay ? availableTasks(selectedDay) : [];
   const selectedSpecialDay = specialDayFor(selected);
   const todayDay = dayMap.get(today);
-  const fastingToday = todayDay?.tasks.some(task => task.goal === 'pazartesi_persembe_orucu' || task.goal === 'eyyami_biyd_orucu');
+  const fastingToday = todayDay?.tasks.some(task => fastingGoals.includes(task.goal));
 
   const completed = days.filter((day) => {
     const tasks = availableTasks(day);
     return tasks.length > 0 && tasks.every((task) => task.done);
   }).length;
 
-  const ramadanStart = season[2].start;
-  const totalJourneyDays = Math.max(1, dayOffset(ramadanStart, seasonStart));
-  const elapsed = Math.max(0, Math.min(totalJourneyDays, dayOffset(today, seasonStart)));
+  // Üç Aylar'da Recep'ten, yılın geri kalanında Ramazan Bayramı'ndan itibaren ilerler.
+  const ramadanStart = ramadanStartFor(today);
+  const inThreeMonths = hijriDate(today).month >= RECEP && hijriDate(today).month < SEVVAL;
+  let journeyStart = hijriMonthStart(today);
+  while (hijriDate(journeyStart).month !== (inThreeMonths ? RECEP : SEVVAL)) journeyStart = previousHijriMonthStart(journeyStart);
+  const totalJourneyDays = Math.max(1, dayOffset(ramadanStart, journeyStart));
+  const elapsed = Math.max(0, Math.min(totalJourneyDays, dayOffset(today, journeyStart)));
   const daysLeft = Math.max(0, dayOffset(ramadanStart, today));
   const progress = Math.round((elapsed / totalJourneyDays) * 100);
-  // Ayın gökteki yolu: ikinci derece eğri üzerinde bugünkü konum.
-  const t = progress / 100;
-  const moonX = 24 + 352 * t;
-  const moonY = 104 * (1 - t) ** 2 - 80 * (1 - t) * t + 104 * t ** 2;
-  const travelled = `M24 104Q${24 + 176 * t} ${104 - 144 * t} ${moonX} ${moonY}`;
-  const hijriDay = parseInt(calendarLabel(today), 10) || 1;
+  const moonAccent = Math.round(22 + progress * 0.38);
+  const moonColor = `color-mix(in srgb, var(--primary) ${moonAccent}%, #fde68a)`;
 
   return (
-    <section className="max-w-5xl mx-auto space-y-12" aria-label="Genel plan">
-      {/* Ramazan yolculuğu */}
-      <Sky>
-        {fastingToday ? <ImsakiyeCard date={today} /> : <div className="flex flex-col items-center text-center">
-          <div role="img" aria-label={`Ramazan yolculuğunun yüzde ${progress}'i tamamlandı`} className="w-full max-w-xl">
-            <svg viewBox="0 0 400 118" className="w-full overflow-visible" fill="none" strokeLinecap="round">
-              <path d="M24 104Q200 -40 376 104" stroke="#fff" strokeOpacity=".55" strokeWidth="1.5" strokeDasharray="1 7" />
-              {t > 0 && (
-                <motion.path
-                  d={travelled}
-                  stroke="#f6cf7a"
-                  strokeWidth="2.5"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.9, ease: [0.32, 0.72, 0, 1] }}
-                />
-              )}
-              <circle cx="24" cy="104" r="4" fill="#f6cf7a" />
-              <circle cx="376" cy="104" r="4" fill={t >= 1 ? '#f6cf7a' : '#fff'} />
-              <svg x={moonX - 25} y={moonY - 25} width="50" height="50" overflow="visible"><Moon day={hijriDay} /></svg>
-            </svg>
-            <div className="flex justify-between text-sm text-muted-foreground">
-              <span>Üç Aylar</span>
-              <span>Ramazan</span>
+    <section className="max-w-5xl mx-auto space-y-5" aria-label="Genel plan">
+      {/* Ramazan Yolculuğu Kartı */}
+      <header
+        className="relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-[0_14px_36px_-10px_rgba(var(--tema-accent-rgb),0.45)]"
+        style={{ backgroundColor: 'var(--tema-accent)' }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full border border-white/15 bg-white/5 blur-sm"
+        />
+        {fastingToday || isRamadan(today) ? <ImsakiyeCard date={today} /> : <div className="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_1.15fr] gap-6 items-center">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200/90">
+              <Sparkles className="size-3.5" />
+              <span>Ramazan Yolculuğu</span>
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1.5">
+              {daysLeft ? `${daysLeft} gün kaldı` : 'Ramazan geldi'}
+            </h1>
+            <p className="text-sm text-white/80 mt-1.5">
+              {completed} günü tamamladın. Her işaret, yolculuğunun bir parçası.
+            </p>
+          </div>
+
+          <div
+            className="pt-4"
+            aria-label={`Ramazan yolculuğunun yüzde ${progress}'i tamamlandı`}
+          >
+            <div className="flex items-center justify-between text-xs font-medium text-white/85 mb-2.5 -translate-y-4">
+              <span>{inThreeMonths ? 'Üç Aylar' : 'Ramazan Bayramı'}</span>
+              <span className="text-amber-200 font-semibold">Ramazan</span>
+            </div>
+            <div className="relative h-2 bg-white/20 rounded-full">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${progress}%` }}
+                transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
+                className="h-full rounded-full bg-amber-200"
+              />
+              <motion.div
+                initial={{ left: 0 }}
+                animate={{ left: `${progress}%` }}
+                transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
+                aria-hidden="true"
+                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 size-9 rounded-full border border-white/70 flex items-center justify-center"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--tema-accent) 68%, white)',
+                  boxShadow: `0 0 ${14 + Math.round(progress / 5)}px ${moonColor}`,
+                }}
+              >
+                <span className="ramadan-moon-mark size-7" style={{ backgroundColor: moonColor }} />
+              </motion.div>
             </div>
           </div>
-          <p className="mt-1 sm:-mt-20 text-base text-muted-foreground">Ramazan yolculuğu</p>
-          <h1 className="mt-1 text-5xl sm:text-7xl font-semibold leading-none tracking-tight text-foreground">
-            {daysLeft ? `${daysLeft} gün kaldı` : 'Ramazan geldi'}
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground max-w-sm">
-            {completed} günü tamamladın. Her işaret, yolculuğunun bir parçası.
-          </p>
         </div>}
-      </Sky>
+      </header>
 
-      {/* Takvim ve seçili gün */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] gap-14 items-start">
+      {/* Takvim ve Seçili Gün Düzeni */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-5 items-start">
+        {/* Takvim Paneli */}
         <div className={glass.card} aria-label="Hicri takvim">
           <div className={glass.cardHead}>
-            <h2 className="text-3xl font-semibold tracking-tight text-foreground">
-              {selected >= seasonEnd ? 'Şevval' : month.name} <span className="font-light text-muted-foreground">1448</span>
-              <span lang="ar" className="block mt-1 text-lg font-normal text-[var(--gold-text)]">{arabicMonths[selected >= seasonEnd ? 'Şevval' : month.name]}</span>
-            </h2>
+            <div className="flex items-center gap-2">
+              <CalendarIcon className="size-4 text-muted-foreground" />
+              <h2 className="font-semibold text-sm text-foreground">
+                {hijriMonths[hijriDate(selected).month - 1]} <span className="font-normal text-muted-foreground">{hijriDate(selected).year}</span>
+              </h2>
+            </div>
 
-            <div className="flex items-center gap-1 -mr-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 aria-label="Önceki ay"
-                disabled={!previous}
-                onClick={() => previous && setSelected(previous)}
-                className={`${glass.btnQuiet} size-11 flex items-center justify-center`}
+                onClick={() => setSelected(previous)}
+                className={`${glass.btnSecondary} size-8 flex items-center justify-center p-0`}
               >
-                <ChevronLeft className="size-5" />
+                <ChevronLeft className="size-4" />
               </button>
               <button
                 type="button"
                 aria-label="Sonraki ay"
-                disabled={!next}
-                onClick={() => next && setSelected(next)}
-                className={`${glass.btnQuiet} size-11 flex items-center justify-center`}
+                onClick={() => setSelected(nextMonth)}
+                className={`${glass.btnSecondary} size-8 flex items-center justify-center p-0`}
               >
-                <ChevronRight className="size-5" />
+                <ChevronRight className="size-4" />
               </button>
             </div>
           </div>
 
-          <div>
-            <div className="grid grid-cols-7 mb-1">
+          <div className="p-4 sm:p-5">
+            <div className="grid grid-cols-7 gap-1.5 mb-2">
               {weekdays.map((day) => (
                 <span
                   key={day}
-                  className="text-center text-[13px] text-muted-foreground py-1"
+                  className="text-center text-[11px] font-medium text-muted-foreground py-1"
                 >
                   {day}
                 </span>
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-y-1.5">
+            <div className="grid grid-cols-7 gap-1.5">
               {dates.map((key, index) => {
                 if (!key) return <span key={index} aria-hidden="true" />;
 
@@ -181,87 +205,90 @@ export function Calendar({
                     type="button"
                     aria-pressed={isSelected}
                     aria-current={isToday ? 'date' : undefined}
-                    aria-label={`${calendarLabel(key)}${specialDay ? `, ${specialDay.title}` : ''}${done ? ', tamamlandı' : ''}`}
+                    aria-label={`${hijriLabel(key)}${specialDay ? `, ${specialDay.title}` : ''}${done ? ', tamamlandı' : ''}`}
                     onClick={() => setSelected(key)}
-                    className="group relative flex flex-col items-center gap-1 pb-1 cursor-pointer outline-none"
+                    className={`relative h-12 sm:h-14 rounded-xl flex flex-col items-center justify-center text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer border ${
+                      isSelected
+                        ? 'bg-primary text-primary-foreground border-primary shadow-md'
+                        : done
+                          ? 'bg-emerald-50/90 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100/80'
+                          : partial
+                            ? 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/15'
+                            : isToday
+                              ? 'bg-card text-primary border-primary/40 hover:brightness-95'
+                              : 'bg-card/70 text-foreground border-border hover:bg-card'
+                    }`}
                   >
-                    <span
-                      className={`size-11 rounded-full flex items-center justify-center text-base tabular-nums transition-colors group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring ${
-                        isSelected
-                          ? 'bg-primary text-primary-foreground font-semibold'
-                          : done
-                            ? 'bg-[color-mix(in_srgb,var(--moon)_34%,transparent)] text-foreground font-medium'
-                            : 'text-foreground group-hover:bg-primary/8'
-                      } ${isToday && !isSelected ? 'ring-[1.5px] ring-primary font-semibold' : ''}`}
-                    >
-                      {key >= seasonEnd ? dayOffset(key, seasonEnd) + 1 : dayOffset(key, month.start) + 1}
-                    </span>
-                    <span className="h-2.5 flex items-center justify-center">
-                      {specialDay ? (
-                        <MoonStar className="size-3 text-[var(--gold-text)]" />
-                      ) : partial ? (
-                        <span className="h-1 w-3 rounded-full bg-primary/60" />
-                      ) : tasks.length > 0 && !done ? (
-                        <span className="size-1 rounded-full bg-muted-foreground/60" />
-                      ) : null}
-                    </span>
+                    <span>{hijriDate(key).day}</span>
+                    {specialDay && <MoonStar className={`absolute right-1 top-1 size-2.5 ${isSelected ? 'text-amber-200' : 'text-amber-500'}`} />}
+                    {done ? (
+                      <Check className="size-3 mt-0.5 opacity-90" />
+                    ) : tasks.length > 0 ? (
+                      <span
+                        className={`size-1.5 rounded-full mt-0.5 ${
+                          isSelected ? 'bg-white' : 'bg-amber-500'
+                        }`}
+                      />
+                    ) : null}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-5 text-[13px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-4 mt-5 pt-4 border-t border-border text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-[color-mix(in_srgb,var(--moon)_60%,transparent)]" />
+                <span className="size-2.5 rounded-sm bg-emerald-200 border border-emerald-300" />
                 Tamamlandı
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-1 w-3 rounded-full bg-primary/60" />
-                Bir kısmı tamam
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-1 rounded-full bg-muted-foreground/60" />
+                <span className="size-2 rounded-full bg-amber-500" />
                 Planlandı
               </span>
-              <span className="inline-flex items-center gap-1.5"><MoonStar className="size-3 text-[var(--gold-text)]" /> Kandil / özel gün</span>
+              <span className="inline-flex items-center gap-1.5"><MoonStar className="size-3 text-amber-500" /> Kandil / özel gün</span>
             </div>
           </div>
         </div>
 
-        {/* Seçili gün */}
-        <aside className={`${glass.card} lg:sticky lg:top-8 lg:border-l lg:border-border lg:pl-10`} aria-live="polite">
-          <p className="text-sm text-muted-foreground">
-            {selected === today
-              ? 'Bugün'
-              : selected < today
-                ? 'Geçmiş gün'
-                : 'Yaklaşan gün'}
-          </p>
-          <h2 className={`${glass.title} mt-0.5`}>{calendarLabel(selected)}</h2>
+        {/* Seçili Gün Ajandası */}
+        <aside className={`${glass.card} lg:sticky lg:top-5`} aria-live="polite">
+          <div className={glass.cardHead}>
+            <div>
+              <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+                {selected === today
+                  ? 'Bugün'
+                  : selected < today
+                    ? 'Geçmiş gün'
+                    : 'Yaklaşan gün'}
+              </p>
+              <h2 className="font-semibold text-sm text-foreground mt-0.5">
+                {hijriLabel(selected)}
+              </h2>
+            </div>
+          </div>
 
-          <div className="pt-4 space-y-5">
-            {selectedSpecialDay && <p className="flex items-start gap-2 text-base font-medium text-[var(--gold-text)]">
-              <MoonStar className="size-5 mt-0.5 shrink-0" /> {selectedSpecialDay.title}
-            </p>}
+          <div className="p-5 space-y-4">
+            {selectedSpecialDay && <div className="rounded-xl border border-amber-300/40 bg-amber-100/35 px-3.5 py-3 text-sm text-foreground">
+              <span className="inline-flex items-center gap-2 font-semibold"><MoonStar className="size-4 text-amber-600" /> {selectedSpecialDay.title}</span>
+            </div>}
             {selectedTasks.length > 0 ? (
-              <div>
+              <div className="divide-y divide-white/50">
                 {selectedTasks.map((task) => (
                   <div
                     key={task.id}
-                    className="py-2 flex items-center gap-3 text-base"
+                    className="py-2.5 first:pt-0 last:pb-0 flex items-center gap-2.5 text-sm"
                   >
                     <span
-                      className={`size-5 rounded-full flex items-center justify-center shrink-0 ${
+                      className={`size-4 rounded-full flex items-center justify-center shrink-0 ${
                         task.done
                           ? 'bg-primary text-primary-foreground'
-                          : 'border-[1.5px] border-input'
+                          : 'border border-border bg-card'
                       }`}
                     >
-                      {task.done && <Check className="size-3" strokeWidth={2.5} />}
+                      {task.done && <Check className="size-2.5" />}
                     </span>
                     <span
                       className={
-                        task.done ? 'text-muted-foreground' : 'text-foreground'
+                        task.done ? 'line-through text-muted-foreground' : 'text-foreground'
                       }
                     >
                       {taskTitle(task)}
@@ -279,7 +306,7 @@ export function Calendar({
               <button
                 type="button"
                 onClick={() => onOpenDay(selected)}
-                className={`${glass.btnPrimary} w-full lg:w-auto px-6 py-3 inline-flex items-center justify-center gap-1.5`}
+                className={`${glass.btnPrimary} w-full py-2.5 inline-flex items-center justify-center gap-1.5`}
               >
                 <span>Günü aç</span>
                 <ArrowRight className="size-4" />

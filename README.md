@@ -41,3 +41,7 @@ Kandil ve kutlama efektleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, s�
 Plan oluşturma uç noktası önce kullanıcının Supabase oturumunu doğrular, ardından profilden yalnızca planlama için izin verilen alanları çıkarır. Hitap adı, e-posta ve kullanıcı kimliği dış servise gönderilmez.
 
 `GEMINI_API_KEY` ve `GEMINI_MODEL` sunucu ortamında tanımlıysa Gemini Interactions API üzerinden şemalı bir plan stratejisi istenir. Anahtarlar `NEXT_PUBLIC_` ile başlamaz ve tarayıcı paketine eklenmez. AI yanıtı katalog kimlikleri, sıklık ve artış sınırlarıyla yeniden doğrulanır. Değişkenler tanımlı değilse veya istek başarısız olursa aynı uç nokta kurallı stratejiyi döndürür.
+
+## Plan motoru
+
+Plan yıl boyu çalışır: her zaman 56 gün ileriye kurulur ve uygulama açıldıkça uzar. Hicrî günler `lib/hijri.ts` içinde Ümmü'l-Kurâ takviminden hesaplanır; `npm test` bunları yayımlanmış 2026–2027 dinî günler listesiyle karşılaştırır. Yeni yılın Diyanet listesi çıktığında bu testi genişlet. Üretim kuralları değişirse `PLAN_VERSION` değerini artır; kayıtlı planların geleceği bir sonraki açılışta yenilenir, geçmiş ve elle düzenlenen günler korunur.

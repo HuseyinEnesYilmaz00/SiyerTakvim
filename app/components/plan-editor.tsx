@@ -6,7 +6,7 @@ import { addDays, dayDate, hijriLabel, taskTitle, type Day, type Task } from '@/
 import { glass } from '@/lib/glass';
 import { Sky } from './sky';
 
-const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gun_boyu: 'Gün boyu' } as const;
+const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gece: 'Gece', gun_boyu: 'Gün boyu' } as const;
 
 function escapeIcs(value: string) {
   return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
