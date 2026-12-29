@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { addDays, availableTasks, dayOffset, hijriLabel, taskTitle, type Day } from '@/lib/planner';
 import { fastingGoals } from '@/lib/activity-catalog';
 import { hijriDate, hijriMonths, isRamadan, ramadanStartFor } from '@/lib/hijri';
 import { hijriSpan, longDate, monthGrid, monthOf, shiftMonth } from '@/lib/month-grid';
 import { marksFor, type CalendarMark } from '@/lib/public-holidays';
+import { eventsOn, timeLabel, type CalendarEvent } from '@/lib/events';
 import { glass } from '@/lib/glass';
+import { EventList, eventColor } from './event-list';
 import { DualDate } from './dual-date';
 import { Sky } from './sky';
 import { ImsakiyeCard } from './imsakiye-card';
@@ -36,12 +38,20 @@ export function Calendar({
   today,
   initialDate,
   days = [],
+  events,
   onOpenDay,
+  onMonth,
+  onAddEvent,
+  onEditEvent,
 }: {
   today: string;
   initialDate: string;
   days?: Day[];
+  events: CalendarEvent[];
   onOpenDay: (date: string) => void;
+  onMonth: (month: string) => void;
+  onAddEvent: (date: string) => void;
+  onEditEvent: (event: CalendarEvent) => void;
 }) {
   const [selected, setSelected] = useState(initialDate);
   const [month, setMonth] = useState(monthOf(initialDate));
@@ -50,8 +60,10 @@ export function Calendar({
   const selectedDay = dayMap.get(selected);
   const selectedTasks = selectedDay ? availableTasks(selectedDay) : [];
   const selectedMarks = marksFor(selected);
+  const selectedEvents = eventsOn(events, selected);
   const fastingToday = dayMap.get(today)?.tasks.some((task) => fastingGoals.includes(task.goal));
 
+  useEffect(() => onMonth(month), [month, onMonth]);
   // Ay iki hicri aya yayılır; başlık seçili günün, başka aydaysak ay ortasının hicri ayını gösterir.
   const headingHijri = hijriDate(monthOf(selected) === month ? selected : `${month}-15`);
 
@@ -79,6 +91,9 @@ export function Calendar({
             </button>
             <button type="button" aria-label="Sonraki ay" onClick={() => setMonth(shiftMonth(month, 1))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}>
               <ChevronRight className="size-5" />
+            </button>
+            <button type="button" aria-label="Etkinlik ekle" onClick={() => onAddEvent(selected)} className={`${glass.btnPrimary} ml-1 mr-2 size-11 flex items-center justify-center`}>
+              <Plus className="size-5" />
             </button>
           </div>
         </div>
@@ -111,6 +126,7 @@ export function Calendar({
               const isToday = key === today;
               const outside = monthOf(key) !== month;
               const marks = marksFor(key);
+              const dayEvents = eventsOn(events, key);
               const hijri = hijriDate(key);
 
               return (
@@ -123,6 +139,7 @@ export function Calendar({
                     longDate(key, { day: 'numeric', month: 'long', weekday: 'long' }),
                     hijriLabel(key),
                     ...marks.map((mark) => mark.title),
+                    ...dayEvents.map((event) => event.title),
                     tasks.length ? (done ? 'tamamlandı' : `${tasks.length} görevden ${doneCount} tamam`) : '',
                   ].filter(Boolean).join(', ')}
                   onClick={() => select(key)}
@@ -148,6 +165,7 @@ export function Calendar({
                   {/* Telefonda nokta, geniş ekranda adıyla */}
                   <span className="mt-1 flex sm:hidden items-center justify-center gap-1 h-2">
                     {marks.map((mark) => <span key={mark.title} className={`size-1.5 rounded-full ${markColor[mark.kind]}`} />)}
+                    {dayEvents.slice(0, 3).map((event) => <span key={event.id} className="size-1.5 rounded-full" style={{ backgroundColor: eventColor(event) }} />)}
                     {doneCount > 0 && <span className={`h-1 rounded-full bg-primary ${done ? 'w-4' : 'w-2 opacity-50'}`} />}
                   </span>
                   <span className="hidden sm:block mt-1 px-1.5 space-y-0.5">
@@ -157,6 +175,16 @@ export function Calendar({
                         <span className="line-clamp-3 hyphens-auto break-words min-w-0">{mark.title}</span>
                       </span>
                     ))}
+                    {dayEvents.slice(0, 3).map((event) => (
+                      <span key={event.id} className="flex items-start gap-1.5 text-[11.5px] leading-[1.3] text-foreground">
+                        <span className="mt-1 size-1.5 shrink-0 rounded-full" style={{ backgroundColor: eventColor(event) }} />
+                        <span className="line-clamp-2 break-words min-w-0">
+                          {event.startTime && <span className="tabular-nums text-muted-foreground">{timeLabel(event, key).slice(0, 5)} </span>}
+                          {event.title}
+                        </span>
+                      </span>
+                    ))}
+                    {dayEvents.length > 3 && <span className="block pl-3 text-[11.5px] text-muted-foreground">{dayEvents.length - 3} etkinlik daha</span>}
                     {doneCount > 0 && (
                       <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
                         {done && <Check className="size-3 text-primary" strokeWidth={2.5} />} {doneCount}/{tasks.length}
@@ -171,6 +199,7 @@ export function Calendar({
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-[13px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5"><span className={`size-1.5 rounded-full ${markColor.resmi}`} /> Resmî tatil</span>
             <span className="inline-flex items-center gap-1.5"><span className={`size-1.5 rounded-full ${markColor.dini}`} /> Dinî gün</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-[var(--mark-event)]" /> Etkinlik</span>
             <span className="inline-flex items-center gap-1.5 sm:hidden"><span className="h-1 w-4 rounded-full bg-primary" /> Tamamlanan gün</span>
           </div>
         </div>
@@ -189,6 +218,7 @@ export function Calendar({
                   <span className={`size-2 shrink-0 rounded-full ${markColor[mark.kind]}`} /> {mark.title}
                 </p>
               ))}
+              {selectedEvents.length > 0 && <EventList events={selectedEvents} date={selected} onEdit={onEditEvent} />}
               {selectedTasks.length > 0 ? (
                 <ul>
                   {selectedTasks.map((task) => (
@@ -200,9 +230,12 @@ export function Calendar({
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">Bu gün için planlanmış bir görev yok.</p>
+              ) : selectedEvents.length === 0 && (
+                <p className="text-sm text-muted-foreground">Bu gün için planlanmış bir şey yok.</p>
               )}
+              <button type="button" onClick={() => onAddEvent(selected)} className={`${glass.btnQuiet} -ml-3 px-3 min-h-11 flex items-center gap-1.5`}>
+                <Plus className="size-4" /> Etkinlik ekle
+              </button>
               {selectedDay && (
                 <button type="button" onClick={() => onOpenDay(selected)} className={`${glass.btnPrimary} w-full lg:w-auto px-6 py-3 inline-flex items-center justify-center gap-1.5`}>
                   <span>Günü aç</span>

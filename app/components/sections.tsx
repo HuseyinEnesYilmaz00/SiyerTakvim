@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
@@ -118,7 +118,10 @@ export function Profile({
   onSignIn,
   cycleMode,
   planActions,
+  children,
 }: {
+  /** Bildirimlerin üstünde yer alan ek ayarlar. */
+  children?: ReactNode;
   cycleMode?: { active: boolean; saving: boolean; onChange: (active: boolean) => void };
   planActions?: { saving: boolean; onEdit: () => void; onRebuild: () => void; onDelete: () => void };
   name?: string;
@@ -286,6 +289,8 @@ export function Profile({
         </div>
         <button type="button" onClick={() => window.dispatchEvent(new Event('siyer:tour-open'))} className={`${glass.btnSecondary} px-5 py-2.5 shrink-0`}>Turu aç</button>
       </div>
+
+      {children}
 
       {/* Bildirimler */}
       <NotificationSettings />

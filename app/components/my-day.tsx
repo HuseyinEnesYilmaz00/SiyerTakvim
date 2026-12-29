@@ -12,6 +12,7 @@ import {
   Lock,
   Moon,
   MoonStar,
+  Plus,
   Sparkles,
   Sun,
   Sunrise,
@@ -33,6 +34,8 @@ import { DualDate } from './dual-date';
 import { Sky } from './sky';
 import { longDate } from '@/lib/month-grid';
 import { marksFor } from '@/lib/public-holidays';
+import { eventsOn, type CalendarEvent } from '@/lib/events';
+import { EventList } from './event-list';
 
 export function MyDay({
   today,
@@ -45,6 +48,9 @@ export function MyDay({
   onLighten,
   onReflection,
   weeklyNotice,
+  events,
+  onAddEvent,
+  onEditEvent,
 }: {
   today: string;
   date: string;
@@ -56,6 +62,9 @@ export function MyDay({
   onLighten: () => void;
   onReflection: (reflection: NonNullable<Day['reflection']>) => BadgeDefinition[];
   weeklyNotice?: string;
+  events: CalendarEvent[];
+  onAddEvent: (date: string) => void;
+  onEditEvent: (event: CalendarEvent) => void;
 }) {
   const [celebration, setCelebration] = useState<{ id: number; message: string }>();
   const [badgeAwards, setBadgeAwards] = useState<BadgeDefinition[]>([]);
@@ -116,6 +125,7 @@ export function MyDay({
   const doneCount = tasks.filter((task) => task.done).length;
   const week = Array.from({ length: 7 }, (_, index) => addDays(mondayOf(date), index));
   const marks = marksFor(date);
+  const dayEvents = eventsOn(events, date);
   const hijri = hijriDate(date);
   const weekLabel = week.includes(today) ? 'Bu hafta' : `${longDate(week[0], { day: 'numeric', month: 'short' })} – ${longDate(week[6], { day: 'numeric', month: 'short' })}`;
 
@@ -184,6 +194,16 @@ export function MyDay({
           })}
         </div>
       </Sky>
+
+      <article className={glass.card}>
+        <div className="flex items-center justify-between gap-4">
+          <h2 className={glass.title}>Etkinlikler</h2>
+          <button type="button" onClick={() => onAddEvent(date)} className={`${glass.btnQuiet} -mr-3 px-3 min-h-11 inline-flex items-center gap-1.5`}>
+            <Plus className="size-4" /> Etkinlik ekle
+          </button>
+        </div>
+        {dayEvents.length > 0 && <div className="mt-2"><EventList events={dayEvents} date={date} onEdit={onEditEvent} /></div>}
+      </article>
 
       {/* Yapılacaklar: sabahtan akşama tek bir akış */}
       <article className={glass.card}>
@@ -256,7 +276,7 @@ export function MyDay({
                 ? 'Seri Koruma Modu açık. Bu gün için uygun olmayan görevler durduruldu.'
                 : day
                   ? 'Mola günü.'
-                  : 'Bu güne ait etkinlik yok.'}
+                  : 'Bu güne ait görev yok.'}
             </p>
           )}
 
