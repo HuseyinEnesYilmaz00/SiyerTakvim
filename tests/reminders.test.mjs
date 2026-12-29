@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isStillTimely, localDate, nextReminderAt, validTimezone } from '../lib/reminder-schedule.ts';
-import { reminderMessage } from '../lib/reminder-message.ts';
+import { examMessage, reminderMessage } from '../lib/reminder-message.ts';
 
 const next = (time, zone, now) => nextReminderAt(time, zone, new Date(now)).toISOString();
 
@@ -41,4 +41,20 @@ test('messages exist outside Ramadan and announce special days', () => {
   assert.notEqual(reminderMessage('2027-08-14').body, reminderMessage('2027-08-15').body);
   assert.equal(reminderMessage('2027-01-04', 'Miraç Kandili').title, 'Miraç Kandili');
   assert.equal(reminderMessage('2027-01-03', undefined, 'Miraç Kandili').title, 'Yarın: Miraç Kandili');
+});
+
+test('exam wishes go out the evening before, or early on the day', () => {
+  const pupil = { role: 'ogrenci', examDates: ['2027-01-12', '2027-01-13'] };
+  const student = { role: 'ikisi', finalsStart: '2027-01-12', examDates: null };
+  const title = (exams, today, tomorrow, hour) => examMessage(exams, today, tomorrow, hour)?.title;
+  assert.equal(title(pupil, '2027-01-11', '2027-01-12', 21), 'Yarın sınavın var');
+  assert.equal(title(pupil, '2027-01-12', '2027-01-13', 7), 'Bugün sınavın var');
+  assert.equal(title(pupil, '2027-01-13', '2027-01-14', 21), undefined);
+  assert.equal(title(student, '2027-01-11', '2027-01-12', 21), 'Finallerin yarın başlıyor');
+  assert.equal(title(student, '2027-01-12', '2027-01-13', 7), 'Finallerin bugün başlıyor');
+  assert.equal(title({ ...pupil, role: 'calisan' }, '2027-01-11', '2027-01-12', 21), undefined);
+  assert.equal(title(undefined, '2027-01-11', '2027-01-12', 21), undefined);
+});
+test('a holy night is still mentioned beside an exam wish', () => {
+  assert.match(reminderMessage('2027-01-04', 'Miraç Kandili', undefined, { title: 'Yarın sınavın var', body: 'Dua.' }).body, /Miraç Kandili/);
 });
