@@ -71,7 +71,7 @@ Rozetler `lib/badges.ts` içinde bir sayaç ve hedefle tanımlanır; ilerleme ve
 
 Plan oluşturma uç noktası önce kullanıcının Supabase oturumunu doğrular, ardından profilden yalnızca planlama için izin verilen alanları çıkarır. Hitap adı, e-posta ve kullanıcı kimliği dış servise gönderilmez.
 
-`GEMINI_API_KEY` ve `GEMINI_MODEL` sunucu ortamında tanımlıysa Gemini Interactions API üzerinden şemalı bir plan stratejisi istenir. Anahtarlar `NEXT_PUBLIC_` ile başlamaz ve tarayıcı paketine eklenmez. AI yanıtı katalog kimlikleri, sıklık ve artış sınırlarıyla yeniden doğrulanır. Değişkenler tanımlı değilse veya istek başarısız olursa aynı uç nokta kurallı stratejiyi döndürür.
+`GEMINI_API_KEY` ve `GEMINI_MODEL` sunucu ortamında tanımlıysa Gemini Interactions API üzerinden şemalı bir plan stratejisi istenir. Anahtarlar `NEXT_PUBLIC_` ile başlamaz ve tarayıcı paketine eklenmez. AI yanıtı katalog kimlikleri, sıklık ve artış sınırlarıyla yeniden doğrulanır. Değişkenler tanımlı değilse veya istek başarısız olursa aynı uç nokta kurallı stratejiyi döndürür. Gemini kişi başı günde 3, ayda 10 öneriyle sınırlıdır; sınır `claim_ai_plan_slot` fonksiyonunda (`202612291650_ai_plan_limit.sql`) tutulur. Hak dolunca veya sayaç okunamayınca planı kurallı strateji hazırlar.
 
 ## Plan motoru
 

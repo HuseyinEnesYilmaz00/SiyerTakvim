@@ -103,7 +103,8 @@ async function withPlanStrategy(input: PlanProfile): Promise<PlanProfile> {
       signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) return profile;
-    const result = (await response.json()) as { strategy?: PlanStrategy };
+    const result = (await response.json()) as { strategy?: PlanStrategy; limited?: boolean };
+    if (result.limited) toast.info('Yapay zekâ önerisi hakkın şimdilik doldu. Planını uygulamanın kendi planlayıcısı hazırladı.');
     return result.strategy ? { ...profile, strategy: result.strategy } : profile;
   } catch {
     return profile;
