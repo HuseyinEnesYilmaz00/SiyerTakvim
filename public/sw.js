@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'siyer-takvim-v4';
+const CACHE_VERSION = 'siyer-takvim-v5';
 const PUSH_CACHE = 'siyer-push';
-const APP_SHELL = ['/', '/offline.html', '/manifest.webmanifest', '/siyer-takvim-icon-192.png', '/siyer-takvim-icon-512.png', '/siyer-takvim-logo.svg', '/intro-loader.webm'];
+const APP_SHELL = ['/', '/offline.html', '/siyer-takvim-icon-192.png', '/siyer-takvim-icon-512.png', '/siyer-takvim-logo.svg', '/intro-loader.webm'];
 
 self.addEventListener('install', event => {
   event.waitUntil(Promise.all([
@@ -34,8 +34,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   const cacheable = url.pathname.startsWith('/_next/static/') ||
-    /\.(?:css|js|png|jpg|jpeg|svg|webp|webm|woff2?)$/i.test(url.pathname) ||
-    url.pathname === '/manifest.webmanifest';
+    /\.(?:css|js|png|jpg|jpeg|svg|webp|webm|woff2?)$/i.test(url.pathname);
   if (!cacheable) return;
   event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
     if (response.ok) caches.open(CACHE_VERSION).then(cache => cache.put(request, response.clone()));
@@ -43,9 +42,21 @@ self.addEventListener('fetch', event => {
   })));
 });
 
+// Sayıları uygulama yazar (lib/app-badge.ts). Uygulama o gün hiç açılmadıysa da simge güncellenir.
+async function updateBadge() {
+  if (!('setAppBadge' in navigator)) return;
+  try {
+    const counts = await (await (await caches.open(PUSH_CACHE)).match('/__badge'))?.json();
+    if (!counts) return;
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+    await navigator.setAppBadge(counts[today] ?? 0);
+  } catch { /* Bildirim yine de gösterilir. */ }
+}
+
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data?.json() ?? {}; } catch { /* Use the default notification. */ }
+  event.waitUntil(updateBadge());
   event.waitUntil(self.registration.showNotification(
     typeof data.title === 'string' ? data.title : 'Siyer Takvim',
     {

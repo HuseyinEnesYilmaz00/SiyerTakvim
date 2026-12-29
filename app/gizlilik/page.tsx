@@ -79,7 +79,7 @@ export default function PrivacyPage() {
           ]} />
           <p>
             Ramazan’da vakitleri görmek için konumunu açarsan yaklaşık konumun (1 km kadar yuvarlanmış) yalnızca cihazında saklanır.
-            Tema, silüet ve oturum bilgisi de tarayıcında durur. Reklam veya izleme çerezi kullanmayız.
+            Tema, silüet, oturum bilgisi ve uygulama simgesinde gösterilen kalan görev sayısı da cihazında durur. Reklam veya izleme çerezi kullanmayız.
           </p>
         </Section>
 

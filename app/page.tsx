@@ -49,6 +49,8 @@ import { pendingEmailDraftKey, signupError } from '@/lib/registration';
 import { weeklyAdaptation, weeklyReviewMessage } from '@/lib/weekly-adaptation';
 import { newlyEarnedBadges } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
+import { clearBadge, showBadge } from '@/lib/app-badge';
+import { takeShortcut } from '@/lib/shortcuts';
 import { gecisProps, glass } from '@/lib/glass';
 import { CONSENT_VERSION } from '@/lib/consent';
 import { ConsentGate, type ConsentAccess } from './components/consent';
@@ -990,6 +992,10 @@ function JourneyScreen({ user, onSignOut, consent }: { user: User; onSignOut: ()
   }, [view, selectedDate, showMonth]);
 
   useEffect(() => {
+    if (journey) void showBadge(journey.days, today);
+  }, [journey, today]);
+
+  useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
@@ -1002,7 +1008,11 @@ function JourneyScreen({ user, onSignOut, consent }: { user: User; onSignOut: ()
         if (result.error) setError('Plan yüklenemedi. Bağlantıyı kontrol edip tekrar dene.');
         else {
           setJourney(result.data as Journey | null);
-          if (!result.data) {
+          if (result.data) {
+            const shortcut = takeShortcut();
+            if (shortcut === 'takvim') setView('calendar');
+            if (shortcut === 'etkinlik') setEventForm({ date: dateKey(new Date()) });
+          } else {
             try {
               const keys = [pendingKey(user.id), ...(user.email ? [pendingEmailDraftKey(user.email)] : [])];
               const localPending = keys
@@ -1493,6 +1503,10 @@ export default function Home() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (user === null) void clearBadge();
+  }, [user]);
 
   if (user === undefined || opening) {
     return (
