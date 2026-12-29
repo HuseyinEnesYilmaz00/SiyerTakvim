@@ -1,5 +1,5 @@
 export type TargetUnit = 'completion' | 'count' | 'pages' | 'minutes' | 'glasses' | 'prayers' | 'time';
-export type ActivityCadence = 'daily' | 'weekly' | 'fixed-weekdays' | 'hijri-days';
+export type ActivityCadence = 'daily' | 'weekly' | 'fixed-weekdays' | 'hijri-days' | 'ramadan';
 
 export type ActivityTarget = {
   unit: TargetUnit;
@@ -14,7 +14,9 @@ export type ActivityDefinition = {
   cadence: ActivityCadence;
   allowedUnits: readonly TargetUnit[];
   defaultTarget: ActivityTarget;
-  preferredPeriod: 'sabah' | 'ogle' | 'aksam' | 'esnek';
+  preferredPeriod: 'sabah' | 'ogle' | 'aksam' | 'gece' | 'esnek';
+  /** Vakti dolu saatlere göre kaydırılamayan etkinlikler. */
+  fixedPeriod?: boolean;
   pauseInCycleMode: boolean;
   /** Başlangıç hedefi için yaklaşık süre. Planlama adet sayısıyla değil bu yükle yapılır. */
   estimatedMinutes: number;
@@ -30,17 +32,17 @@ export const activityCatalog = {
   },
   evvabin: {
     title: 'Evvâbin namazı', cadence: 'weekly', allowedUnits: ['completion'],
-    defaultTarget: { unit: 'completion', amount: 1, frequencyPerWeek: 2 }, preferredPeriod: 'aksam', pauseInCycleMode: true,
+    defaultTarget: { unit: 'completion', amount: 1, frequencyPerWeek: 2 }, preferredPeriod: 'aksam', fixedPeriod: true, pauseInCycleMode: true,
     estimatedMinutes: 10, loadWeight: 1,
   },
   duha: {
     title: 'Duha namazı', cadence: 'weekly', allowedUnits: ['completion'],
-    defaultTarget: { unit: 'completion', amount: 1, frequencyPerWeek: 2 }, preferredPeriod: 'sabah', pauseInCycleMode: true,
+    defaultTarget: { unit: 'completion', amount: 1, frequencyPerWeek: 2 }, preferredPeriod: 'sabah', fixedPeriod: true, pauseInCycleMode: true,
     estimatedMinutes: 10, loadWeight: 1,
   },
   teheccud: {
     title: 'Teheccüd namazı', cadence: 'weekly', allowedUnits: ['completion'],
-    defaultTarget: { unit: 'completion', amount: 1, frequencyPerWeek: 1 }, preferredPeriod: 'sabah', pauseInCycleMode: true,
+    defaultTarget: { unit: 'completion', amount: 1, frequencyPerWeek: 1 }, preferredPeriod: 'gece', fixedPeriod: true, pauseInCycleMode: true,
     estimatedMinutes: 15, loadWeight: 1.2,
   },
   kuran: {
@@ -75,7 +77,7 @@ export const activityCatalog = {
   },
   mulk: {
     title: 'Yatmadan önce Mülk sûresi', cadence: 'daily', allowedUnits: ['completion'],
-    defaultTarget: { unit: 'completion', amount: 1 }, preferredPeriod: 'aksam', pauseInCycleMode: true,
+    defaultTarget: { unit: 'completion', amount: 1 }, preferredPeriod: 'gece', fixedPeriod: true, pauseInCycleMode: true,
     estimatedMinutes: 8, loadWeight: 0.9,
   },
   kehf: {
@@ -105,7 +107,7 @@ export const activityCatalog = {
   },
   erken_yatma: {
     title: 'Erken yatma', cadence: 'daily', allowedUnits: ['time'],
-    defaultTarget: { unit: 'time', time: '23:00' }, preferredPeriod: 'aksam', pauseInCycleMode: false,
+    defaultTarget: { unit: 'time', time: '23:00' }, preferredPeriod: 'gece', fixedPeriod: true, pauseInCycleMode: false,
     estimatedMinutes: 1, loadWeight: 0.25,
   },
   pazartesi_persembe_orucu: {
@@ -118,9 +120,18 @@ export const activityCatalog = {
     defaultTarget: { unit: 'completion', amount: 1 }, preferredPeriod: 'esnek', pauseInCycleMode: true,
     estimatedMinutes: 30, loadWeight: 1.5,
   },
+  ramazan_orucu: {
+    title: 'Ramazan orucu', cadence: 'ramadan', allowedUnits: ['completion'],
+    defaultTarget: { unit: 'completion', amount: 1 }, preferredPeriod: 'esnek', pauseInCycleMode: true,
+    estimatedMinutes: 30, loadWeight: 1.5,
+  },
 } as const satisfies Record<string, ActivityDefinition>;
 
 export type Goal = keyof typeof activityCatalog;
+export const fastingGoals: readonly string[] = ['pazartesi_persembe_orucu', 'eyyami_biyd_orucu', 'ramazan_orucu'] satisfies Goal[];
+/** Ankette seçilebilenler. Ramazan orucu ayrı bir tercihle, Ramazan günlerine kendiliğinden eklenir. */
+export const selectableGoals = (Object.keys(activityCatalog) as Goal[])
+  .filter(goal => activityCatalog[goal].cadence !== 'ramadan');
 
 export const targetUnitLabels: Record<TargetUnit, string> = {
   completion: 'kez', count: 'adet', pages: 'sayfa', minutes: 'dk', glasses: 'bardak', prayers: 'vakit', time: '',
