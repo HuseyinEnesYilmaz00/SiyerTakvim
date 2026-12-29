@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { CONSENT_VERSION } from '../lib/consent';
 import { POST } from '../app/api/plan-strategy/route';
 
 const realFetch = globalThis.fetch;
@@ -14,12 +15,13 @@ const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 
 /** Ağa çıkmadan uç noktayı çalıştırır; Gemini'ye giden istekleri döndürür. */
-async function ask(slot: () => Response, patch: object = {}) {
+async function ask(slot: () => Response, patch: object = {}, consent = () => json([{ kind: 'ai', version: CONSENT_VERSION, granted: true }])) {
   const sent: string[] = [];
   const claims: (string | null)[] = [];
   globalThis.fetch = async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes('/auth/v1/user')) return json({ id: 'u', aud: 'authenticated' });
+    if (url.includes('/rest/v1/consents')) return consent();
     if (url.includes('/rpc/claim_ai_plan_slot')) {
       claims.push(new Headers(init?.headers).get('authorization'));
       return slot();
@@ -67,4 +69,18 @@ test('tarih ve saat alanlarına uzun metin konarak istek şişirilemez', async (
   assert.ok(!sent[0].includes('xxxx'));
   assert.ok(sent[0].length < 10_000, String(sent[0].length));
   for (const kept of ['2027-01-22', '07:00', '2027-01-10']) assert.ok(sent[0].includes(kept), kept);
+});
+
+test('rıza yoksa, okunamıyorsa veya kullanıcı lise öğrencisiyse Gemini’ye gidilmez ve hak düşülmez', async () => {
+  const refused = [{ kind: 'ai', version: CONSENT_VERSION, granted: false }, { kind: 'ai', version: CONSENT_VERSION, granted: true }];
+  for (const answer of [
+    await ask(() => json(true), {}, () => json([])),
+    await ask(() => json(true), {}, () => json(refused)),
+    await ask(() => json(true), {}, () => json({ message: 'yok' }, 404)),
+    await ask(() => json(true), { education: 'lise' }),
+  ]) {
+    assert.equal(answer.sent.length, 0);
+    assert.equal(answer.claims.length, 0);
+    assert.equal(answer.result.strategy.source, 'rules');
+  }
 });

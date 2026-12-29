@@ -66,12 +66,13 @@ export default function PrivacyPage() {
           <Rows items={[
             ['Hesap', 'E-posta adresin, şifrenin geri döndürülemeyen özeti, hitap adın ve giriş zamanların.'],
             ['Plan bilgilerin', 'Cinsiyetin, öğrenim ve çalışma durumun, ders, iş, uyku ve diğer dolu saatlerin, sınav tarihlerin, hedeflerin ve kendi yazdığın alışkanlıklar.'],
-            ['İbadet kayıtların', 'Seçtiğin ibadetler, günlük görevlerin ve hangilerini tamamladığın. Bunlar dinî inancınla ilgili özel nitelikli verilerdir.'],
+            ['İbadet kayıtların', 'Seçtiğin ibadetler, günlük görevlerin, hangilerini tamamladığın ve beş vakitten hangilerini işaretlediğin. Bunlar dinî inancınla ilgili özel nitelikli verilerdir.'],
             ['Seri Koruma Modu', 'Açarsan açık olduğu ve hangi günleri kapsadığı. Bu bilgi özel hâlini gösterebildiği için sağlık verisi gibi korunur. Kullanmak zorunda değilsin.'],
             ['Notların', 'Gün sonunda seçtiğin ruh hâli ve yazdığın not.'],
             ['Etkinliklerin', 'Takvime kendin eklediğin etkinliklerin adı, tarihi, saati ve notu.'],
             ['Bildirimler', 'Açarsan cihazının bildirim adresi, hatırlatma saatin ve saat dilimin.'],
             ['Google Takvim', 'Bağlarsan Google hesap adresin ve şifrelenmiş bağlantı anahtarı. Etkinliklerin saklanmaz.'],
+            ['Kullanım sayıları', 'Yapay zekâ önerisini gün ve ay içinde kaç kez kullandığın ile son geri bildiriminin zamanı; yalnızca aşırı kullanımı önlemek için.'],
             ['İzin kayıtların', 'Bu metni okuduğuna ve verdiğin ya da geri aldığın rızalara ait tarihler.'],
           ]} />
           <p>
@@ -85,6 +86,7 @@ export default function PrivacyPage() {
             ['Hesabın ve takvimin', 'Uygulamayı sana sunabilmek için, aramızdaki hizmet ilişkisinin gereği olarak (KVKK madde 5/2-c).'],
             ['İbadet, not ve özel hâl', 'Planını hazırlamak ve göstermek için, yalnızca açık rızanla (KVKK madde 6/3-a).'],
             ['Yapay zekâ önerisi', 'Plan önerisi almak için, yalnızca ayrıca verdiğin açık rızayla. Vermezsen uygulama eksiksiz çalışır.'],
+            ['Pazar özeti', 'Bildirimleri açtıysan ve ibadet bilgilerine rıza verdiysen o hafta tamamladığın görevler ve not yazdığın günler sayılır. Notlarının metni okunmaz.'],
             ['Google Takvim ve bildirimler', 'Yalnızca sen açarsan; istediğin an Profil sayfasından kapatabilirsin.'],
           ]} />
           <p>Bilgilerin, uygulamadaki formlardan, işaretlemelerinden ve bağlamayı seçtiğin Google hesabından elektronik yolla alınır.</p>

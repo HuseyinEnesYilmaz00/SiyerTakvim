@@ -17,6 +17,8 @@ revoke all on public.consents from anon, authenticated;
 grant select on public.consents to authenticated;
 -- Tarihi ve kullanıcıyı istemci belirleyemez; ikisi de veritabanından gelir.
 grant insert (kind, version, granted) on public.consents to authenticated;
+-- Pazar özeti (week_progress) yalnızca rızası olanların haftasını okur.
+grant select on public.consents to service_role;
 
 drop policy if exists "Read own consents" on public.consents;
 create policy "Read own consents" on public.consents
