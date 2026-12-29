@@ -207,6 +207,12 @@ body{min-height:100svh;overflow-x:clip}.app-content{position:relative;z-index:2;
 .badge-streak { --tone: #e2703a; }
 .badge-note { --tone: #7d6ad6; }
 
+/* Görev işaretlenince onay yuvarlağı hafifçe zıplar. */
+.check-pop { animation: check-pop .38s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes check-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.progress-fill { transition: width .7s cubic-bezier(.32, .72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .check-pop { animation: none; } .progress-fill { transition: none; } }
+
 /* Gökyüzü: açık temada pastel, koyu temada derin. Renkler günün saatinden gelir, aşağıda sayfaya karışır. */
 :root { --sky-1: #cfd8f0; --sky-2: #e6eaf7; --star: 0; }
 [data-sky="dawn"] { --sky-1: #f8d9cf; --sky-2: #fbebe2; }

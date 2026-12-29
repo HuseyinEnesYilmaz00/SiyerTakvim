@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
@@ -937,6 +937,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
   const [planning, setPlanning] = useState(false);
   const [weeklyNotice, setWeeklyNotice] = useState('');
   const [reload, setReload] = useState(0);
+  const celebrated = useRef(new Set<string>());
   const today = dateKey(new Date());
   const journeyToday = today;
   const [selectedDate, setSelectedDate] = useState(journeyToday);
@@ -1078,6 +1079,14 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
     setDraft({ profile: revisedProfile, days });
     setView('preview');
     setPlanning(false);
+  }
+
+  /** Rozet, kayıt başarılı olunca ve bu oturumda bir kez kutlanır. Kayıt başarısızsa null döner. */
+  async function saveWithAwards(days: Day[]) {
+    if (!journey || !(await save({ profile: journey.profile, days }))) return null;
+    const awards = newlyEarnedBadges(journey.days, days, today).filter((badge) => !celebrated.current.has(badge.id));
+    awards.forEach((badge) => celebrated.current.add(badge.id));
+    return awards;
   }
 
   async function deleteJourney() {
@@ -1337,8 +1346,8 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                   if (days) void save({ profile: journey.profile, days });
                   else setError('Sonraki dört günde uygun boşluk olmadığı için plan değişmedi.');
                 }}
-                onTask={(id, done) => {
-                  if (!journey) return [];
+                onTask={async (id, done) => {
+                  if (!journey) return null;
                   const days = journey.days.map((day) =>
                     day.date !== selectedDate
                       ? day
@@ -1349,18 +1358,14 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                           ),
                         }
                   );
-                  const awards = done ? newlyEarnedBadges(journey.days, days, today) : [];
-                  void save({ profile: journey.profile, days });
-                  return awards;
+                  return saveWithAwards(days);
                 }}
-                onReflection={(reflection) => {
-                  if (!journey) return [];
+                onReflection={async (reflection) => {
+                  if (!journey) return null;
                   const days = journey.days.map((day) =>
                     day.date === selectedDate && !day.reflection ? { ...day, reflection } : day
                   );
-                  const awards = newlyEarnedBadges(journey.days, days, today);
-                  void save({ profile: journey.profile, days });
-                  return awards;
+                  return saveWithAwards(days);
                 }}
               />
             )}

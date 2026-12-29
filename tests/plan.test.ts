@@ -4,11 +4,12 @@ import { activityCatalog, fastingGoals, type Goal } from '../lib/activity-catalo
 import { addDays, dayOffset, hijriDate, hijriLabel, isRamadan, mondayOf, nextHijriMonthStart, ramadanStartFor, weekdayOf } from '../lib/hijri';
 import { specialDayFor } from '../lib/special-days';
 import {
-  lightenDay, makePlan, markEditedDays, mergePlan, PLAN_DAYS, PLAN_VERSION, planCoverageIssues, streakLength,
+  lightenDay, makePlan, markEditedDays, mergePlan, PLAN_DAYS, PLAN_VERSION, planCoverageIssues,
   type Day, type Profile,
 } from '../lib/planner';
 import { buildPlanningInput } from '../lib/planning-input';
 import { buildRuleStrategy } from '../lib/plan-strategy';
+import { streakLength } from '../lib/streak';
 import { weeklyAdaptation } from '../lib/weekly-adaptation';
 
 function profileWith(patch: Partial<Profile>): Profile {

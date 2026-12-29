@@ -397,26 +397,6 @@ const lightenableUnits = new Set<TargetUnit>(['pages', 'count', 'glasses']);
 export const lightenableTask = (task: Task) => !task.done && Boolean(task.targetUnit &&
   lightenableUnits.has(task.targetUnit)) && (task.pages ?? task.targetAmount ?? 0) > 1;
 
-export function streakLength(days: Day[], today: string) {
-  let streak = 0;
-  const byDate = new Map(days.map(day => [day.date, day]));
-  const first = days.reduce((earliest, day) => day.date < earliest ? day.date : earliest, today);
-  let stamp = today;
-  for (; stamp >= first; stamp = addDays(stamp, -1)) {
-    const day = byDate.get(stamp);
-    if (!day) {
-      if (stamp === today) continue;
-      break;
-    }
-    if (!day.tasks.length) continue;
-    const visible = availableTasks(day);
-    if (visible.length && visible.every(task => task.done)) streak++;
-    else if (day.cyclePaused || stamp === today) continue;
-    else break;
-  }
-  return streak;
-}
-
 function portion(total: number, index: number) {
   const remaining = total - Math.ceil(total / 5);
   return Math.floor(remaining / 4) + (index < remaining % 4 ? 1 : 0);

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { dateKey, isRamadan } from '@/lib/hijri';
 
 type OverlayConfig = {
-  variant: 'lanterns' | 'sparkles' | 'eid-fitr';
+  variant: 'lanterns';
   theme?: 'midnight' | 'desert-dusk' | 'rose-sahara';
   shadows?: 'soft' | 'deep';
   position?: 'top' | 'full';
@@ -21,7 +21,6 @@ type OverlayConfig = {
 
 type OverlayInstance = { destroy: () => void };
 type RamadanOverlayApi = { init: (config: OverlayConfig) => OverlayInstance };
-type CelebrateDetail = { kind?: 'task' | 'day' | 'badge' };
 
 declare global {
   interface Window {
@@ -40,16 +39,15 @@ function preferredTheme() {
 export function RamadanEffects() {
   useEffect(() => {
     let ambience: OverlayInstance | undefined;
-    let celebration: OverlayInstance | undefined;
-    let celebrationTimer: number | undefined;
     let disposed = false;
 
-    // Kandiller Ramazan'da asılır; kutlamalar yıl boyu çalışır.
+    // Kandiller yalnızca Ramazan'da asılır; diğer aylarda paket hiç yüklenmez.
     const ramadan = isRamadan(dateKey(new Date()));
     document.documentElement.toggleAttribute('data-ramadan', ramadan);
+    if (!ramadan) return;
 
     const mountAmbience = () => {
-      if (!ramadan || !window.RamadanOverlay || disposed) return;
+      if (!window.RamadanOverlay || disposed) return;
       ambience?.destroy();
       ambience = window.RamadanOverlay.init({
         variant: 'lanterns',
@@ -67,29 +65,6 @@ export function RamadanEffects() {
         confetti: 'off',
       });
       document.documentElement.dataset.ramadanOverlay = 'ready';
-    };
-
-    const celebrate = (event: Event) => {
-      if (!window.RamadanOverlay) return;
-      const kind = (event as CustomEvent<CelebrateDetail>).detail?.kind ?? 'task';
-      celebration?.destroy();
-      window.clearTimeout(celebrationTimer);
-      celebration = window.RamadanOverlay.init({
-        variant: kind === 'badge' ? 'eid-fitr' : 'sparkles',
-        theme: preferredTheme(),
-        shadows: 'soft',
-        position: 'full',
-        layer: 'foreground',
-        zIndex: 70,
-        opacity: kind === 'task' ? 0.72 : 0.94,
-        previewMode: true,
-        autoTrigger: false,
-        confetti: 'on',
-      });
-      celebrationTimer = window.setTimeout(() => {
-        celebration?.destroy();
-        celebration = undefined;
-      }, kind === 'badge' ? 3600 : kind === 'day' ? 2800 : 1900);
     };
 
     const existing = document.querySelector<HTMLScriptElement>('script[data-ramadan-overlay]');
@@ -112,15 +87,11 @@ export function RamadanEffects() {
       attributes: true,
       attributeFilter: ['data-color-mode', 'data-palette'],
     });
-    window.addEventListener('siyer:celebrate', celebrate);
 
     return () => {
       disposed = true;
       themeObserver.disconnect();
-      window.removeEventListener('siyer:celebrate', celebrate);
-      window.clearTimeout(celebrationTimer);
       ambience?.destroy();
-      celebration?.destroy();
       delete document.documentElement.dataset.ramadanOverlay;
     };
   }, []);

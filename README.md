@@ -61,7 +61,11 @@ Kurulum:
 
 ## Ramazan efektleri
 
-Kandil ve kutlama efektleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, sürümü sabitlenmiş jsDelivr dağıtımıyla yüklenir. Paket erişilemezse yerel CSS kandilleri yedek olarak gösterilmeye devam eder. Görev, gün ve rozet tamamlamaları uygulama içi `siyer:celebrate` olayıyla farklı yoğunluklarda kutlanır.
+Ramazan kandilleri MIT lisanslı `ramadan-overlay` 0.8.0 paketinden, sürümü sabitlenmiş jsDelivr dağıtımıyla yüklenir. Paket yalnızca Ramazan'da yüklenir; erişilemezse yerel CSS kandilleri yedek olarak gösterilmeye devam eder.
+
+## Rozetler ve pekiştireç
+
+Rozetler `lib/badges.ts` içinde bir sayaç ve hedefle tanımlanır; ilerleme ve sıradaki rozet buradan hesaplanır. En az bir görevin tamamlandığı gün devam zincirine eklenir (`lib/streak.ts`). Zincir rozetleri en uzun zincire bakar, bu yüzden zincir kopunca kazanılmış rozet geri alınmaz. Övgü metinleri `lib/encouragement.ts` içinde hazır durur, dış servise bağlanmaz. Görev, gün ve rozet kutlamaları `siyer:celebrate` olayıyla uygulamanın kendi çiziminden gelir.
 
 ## İsteğe bağlı AI plan stratejisi
 

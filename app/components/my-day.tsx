@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -9,6 +9,7 @@ import {
   Clock,
   Cloud,
   Feather,
+  Flame,
   Lock,
   Moon,
   MoonStar,
@@ -24,9 +25,14 @@ import {
   taskAmount,
   taskTitle,
   type Day,
+  type Task,
 } from '@/lib/planner';
 import { addDays, hijriDate, hijriMonths, mondayOf, ramadanStartFor } from '@/lib/hijri';
-import type { BadgeDefinition } from '@/lib/badges';
+import { badgeRemaining, badgeStats, upcomingBadges, type BadgeDefinition } from '@/lib/badges';
+import { dayEncouragement, taskPraise } from '@/lib/encouragement';
+import { missedBefore, streakLength } from '@/lib/streak';
+import { BadgeAwardDialog, ProgressLine } from './badges';
+import { celebrate } from './celebration';
 import { glass } from '@/lib/glass';
 import { Moon as MoonPhase } from './moon';
 import { DualDate } from './dual-date';
@@ -52,13 +58,17 @@ export function MyDay({
   day?: Day;
   onSelectDate: (date: string) => void;
   saving: boolean;
-  onTask: (id: string, done: boolean) => BadgeDefinition[];
+  /** Kayıt başarısızsa null döner. */
+  onTask: (id: string, done: boolean) => Promise<BadgeDefinition[] | null>;
   onLighten: () => void;
-  onReflection: (reflection: NonNullable<Day['reflection']>) => BadgeDefinition[];
+  onReflection: (reflection: NonNullable<Day['reflection']>) => Promise<BadgeDefinition[] | null>;
   weeklyNotice?: string;
 }) {
   const [celebration, setCelebration] = useState<{ id: number; message: string }>();
   const [badgeAwards, setBadgeAwards] = useState<BadgeDefinition[]>([]);
+  const [pending, setPending] = useState<{ id: string; done: boolean }>();
+  const [popped, setPopped] = useState<string>();
+  const closeAwards = useCallback(() => setBadgeAwards([]), []);
   const tasks = day ? availableTasks(day) : [];
   const taskGroups = [
     ['sabah', 'Sabah', Sunrise],
@@ -77,43 +87,57 @@ export function MyDay({
   const ramadanStarted = Boolean(day && today >= ramadanStartFor(day.date));
   const reflectionSealed = Boolean(day?.reflection);
 
-  function completeTask(id: string, done: boolean) {
-    const awards = onTask(id, done);
-    if (!done) return;
-    if (awards.length) setBadgeAwards(awards);
-    const allDone = tasks.every((task) => task.id === id || task.done);
-    window.dispatchEvent(new CustomEvent('siyer:celebrate', {
-      detail: { kind: awards.length ? 'badge' : allDone ? 'day' : 'task' },
-    }));
-    const idStamp = Date.now();
-    setCelebration({
-      id: idStamp,
-      message: allDone ? 'Bugünü güzellikle tamamladın ✨' : 'Bir adım daha tamam ✦',
-    });
-    window.setTimeout(
-      () => setCelebration((current) => (current?.id === idStamp ? undefined : current)),
-      2600
-    );
+  const isDone = (task: Task) => pending?.id === task.id ? pending.done : task.done;
+  const doneCount = tasks.filter(isDone).length;
+  const isToday = date === today;
+  const stats = useMemo(() => badgeStats(days, today), [days, today]);
+  const missed = useMemo(() => missedBefore(days, today), [days, today]);
+  const nextBadge = upcomingBadges(stats)[0];
+
+  function praise(message: string) {
+    const id = Date.now();
+    setCelebration({ id, message });
+    window.setTimeout(() => setCelebration((current) => (current?.id === id ? undefined : current)), 2600);
   }
 
-  function sealReflection(event: FormEvent<HTMLFormElement>) {
+  async function completeTask(task: Task, done: boolean, target: HTMLElement) {
+    if (!day || saving || pending) return;
+    // İşaret hemen görünür; övgü, kayıt gerçekten tamamlanınca gelir.
+    setPending({ id: task.id, done });
+    setPopped(done ? task.id : undefined);
+    const awards = await onTask(task.id, done);
+    setPending(undefined);
+    if (!awards || !done) return;
+    const complete = tasks.every((item) => item.id === task.id || item.done);
+    const nextDays = days.map((item) => item.date !== date ? item : {
+      ...item, tasks: item.tasks.map((entry) => entry.id === task.id ? { ...entry, done } : entry),
+    });
+    if (awards.length) setBadgeAwards(awards);
+    else praise(taskPraise(task, tasks.filter((item) => item.done && item.id !== task.id).length + 1, tasks.length,
+      isToday ? streakLength(nextDays, today) : 0, stats.completedTasks));
+    const box = target.getBoundingClientRect();
+    if (awards.length || complete) celebrate({ kind: awards.length ? 'badge' : 'day' });
+    else celebrate({ kind: 'task', x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  }
+
+  async function sealReflection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!day || reflectionSealed) return;
     const data = new FormData(event.currentTarget);
     const text = String(data.get('reflection') ?? '').trim();
     if (!text) return;
-    const awards = onReflection({
+    const awards = await onReflection({
       mood: String(data.get('mood')) as NonNullable<Day['reflection']>['mood'],
       text,
       sealedAt: new Date().toISOString(),
     });
+    if (!awards) return;
     if (awards.length) {
       setBadgeAwards(awards);
-      window.dispatchEvent(new CustomEvent('siyer:celebrate', { detail: { kind: 'badge' } }));
-    }
+      celebrate({ kind: 'badge' });
+    } else praise('Güne bir iz bıraktın. Yazdığın için eline sağlık.');
   }
 
-  const doneCount = tasks.filter((task) => task.done).length;
   const week = Array.from({ length: 7 }, (_, index) => addDays(mondayOf(date), index));
   const marks = marksFor(date);
   const hijri = hijriDate(date);
@@ -175,7 +199,7 @@ export function MyDay({
                 <span className="relative size-11 flex items-center justify-center rounded-full group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring">
                   <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" fill="none" aria-hidden="true">
                     <circle cx="22" cy="22" r="20.5" stroke="currentColor" strokeOpacity=".14" strokeWidth="2" />
-                    {share > 0 && <circle className="day-ring" cx="22" cy="22" r="20.5" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" pathLength="100" strokeDasharray={`${share * 100} 100`} />}
+                    {share > 0 && <circle className="day-ring" cx="22" cy="22" r="20.5" stroke={share === 1 ? 'var(--moon)' : 'var(--primary)'} strokeWidth="2.5" strokeLinecap="round" pathLength="100" strokeDasharray={`${share * 100} 100`} />}
                   </svg>
                   <span className={`size-9 rounded-full flex items-center justify-center text-base tabular-nums ${active ? 'bg-primary text-primary-foreground font-semibold' : key === today ? 'text-primary font-semibold' : 'text-foreground group-hover:bg-primary/8'}`}>{Number(key.slice(8))}</span>
                 </span>
@@ -187,12 +211,29 @@ export function MyDay({
 
       {/* Yapılacaklar: sabahtan akşama tek bir akış */}
       <article className={glass.card}>
-        <div className="flex items-baseline justify-between gap-4 mb-6">
+        <div className={`flex items-baseline justify-between gap-4 ${isToday && tasks.length ? 'mb-2' : 'mb-6'}`}>
           <h2 className={glass.title}>Yapılacaklar</h2>
           {tasks.length > 0 && <span className="text-sm text-muted-foreground">
             {day?.startTime ? `Başlangıç: ${day.startTime}, ` : ''}{doneCount} / {tasks.length} tamam
           </span>}
         </div>
+
+        {isToday && tasks.length > 0 && (
+          <div className="mb-8">
+            <p className="mb-3 text-base text-foreground">
+              {dayEncouragement({ done: doneCount, total: tasks.length, streak: stats.streak, missed })}
+            </p>
+            <ProgressLine share={doneCount / tasks.length} label="Bugünün ilerlemesi" />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-muted-foreground">
+              {stats.streak > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="size-4 text-[#e2703a]" strokeWidth={1.75} aria-hidden="true" /> {stats.streak} günlük zincir
+                </span>
+              )}
+              {nextBadge && <span>{nextBadge.title} rozetine {badgeRemaining(nextBadge, stats)}</span>}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-4">
           {future && (
@@ -221,21 +262,21 @@ export function MyDay({
                         >
                           <input
                             type="checkbox"
-                            checked={task.done}
+                            checked={isDone(task)}
                             disabled={saving || future}
-                            onChange={(event) => completeTask(task.id, event.target.checked)}
+                            onChange={(event) => void completeTask(task, event.target.checked, event.target.nextElementSibling as HTMLElement)}
                             className="sr-only"
                           />
                           <span
                             className={`size-6 rounded-full flex items-center justify-center shrink-0 transition-colors border-[1.5px] ${
-                              task.done
-                                ? 'bg-primary border-primary text-primary-foreground'
+                              isDone(task)
+                                ? `bg-primary border-primary text-primary-foreground ${popped === task.id ? 'check-pop' : ''}`
                                 : 'border-input'
                             }`}
                           >
-                            {task.done && <Check className="size-3.5" strokeWidth={2.5} />}
+                            {isDone(task) && <Check className="size-3.5" strokeWidth={2.5} />}
                           </span>
-                          <span className={`flex-1 text-base leading-snug ${task.done ? 'text-muted-foreground' : 'text-foreground'}`}>
+                          <span className={`flex-1 text-base leading-snug ${isDone(task) ? 'text-muted-foreground' : 'text-foreground'}`}>
                             {taskTitle(task)}
                           </span>
                           {taskAmount(task) && (
@@ -379,7 +420,7 @@ export function MyDay({
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
             role="status"
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-primary text-primary-foreground shadow-xl text-sm font-medium whitespace-nowrap"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-primary text-primary-foreground shadow-xl text-sm font-medium text-center w-max max-w-[calc(100vw-2.5rem)]"
           >
             {celebration.message}
           </motion.div>
@@ -387,27 +428,7 @@ export function MyDay({
       </AnimatePresence>
 
       <AnimatePresence>
-        {badgeAwards.length > 0 && (
-          <motion.div className={glass.overlay} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onClick={() => setBadgeAwards([])}>
-            <motion.div className={`${glass.modal} text-center max-w-sm`} initial={{ y: 24, scale: .9, opacity: 0 }}
-              animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ y: 16, scale: .95, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 24 }} onClick={event => event.stopPropagation()}>
-              <div className="mx-auto size-20"><MoonPhase day={15} className="size-20" /></div>
-              <p className="text-sm font-medium text-[var(--gold-text)] mt-4">Yeni rozet</p>
-              <h2 className="text-xl font-bold text-foreground mt-1">Tebrikler!</h2>
-              <div className="space-y-4 mt-4">
-                {badgeAwards.map(badge => <div key={badge.id}>
-                  <strong className="text-base font-semibold text-foreground">{badge.title}</strong>
-                  <p className="text-sm text-muted-foreground mt-1">{badge.description}</p>
-                </div>)}
-              </div>
-              <button type="button" onClick={() => setBadgeAwards([])} className={`${glass.btnPrimary} w-full py-3 mt-6`}>
-                Yolculuğa devam et
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
+        {badgeAwards.length > 0 && <BadgeAwardDialog badges={badgeAwards} stats={stats} onClose={closeAwards} />}
       </AnimatePresence>
     </section>
   );
