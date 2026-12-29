@@ -34,7 +34,10 @@ export function EventDialog({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const patch = (value: Partial<EventDraft>) => setDraft((previous) => ({ ...previous, ...value }));
+  const patch = (value: Partial<EventDraft>) => {
+    setProblem('');
+    setDraft((previous) => ({ ...previous, ...value }));
+  };
   const allDay = draft.startTime === undefined;
   const repeats = draft.repeat !== 'none';
 

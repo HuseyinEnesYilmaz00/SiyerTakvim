@@ -178,7 +178,7 @@ export function Calendar({
                     {dayEvents.slice(0, 3).map((event) => (
                       <span key={event.id} className="flex items-start gap-1.5 text-[11.5px] leading-[1.3] text-foreground">
                         <span className="mt-1 size-1.5 shrink-0 rounded-full" style={{ backgroundColor: eventColor(event) }} />
-                        <span className="truncate min-w-0">
+                        <span className="line-clamp-2 break-words min-w-0">
                           {event.startTime && <span className="tabular-nums text-muted-foreground">{timeLabel(event, key).slice(0, 5)} </span>}
                           {event.title}
                         </span>
