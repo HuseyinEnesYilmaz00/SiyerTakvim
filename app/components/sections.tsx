@@ -25,7 +25,7 @@ import { badgeDefinitions, badgeStats } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
 import { glass } from '@/lib/glass';
 import { NotificationSettings } from './notification-settings';
-import { ThemeToggle } from './theme-chrome';
+import { SkylinePicker, ThemeToggle } from './theme-chrome';
 import { JourneyMap } from './journey-map';
 import { Sky } from './sky';
 
@@ -199,6 +199,7 @@ export function Profile({
         <h2 className={`${glass.title} mb-2`}>Plan ve görünüm</h2>
         <div className="divide-y divide-border">
           <ThemeToggle />
+          <SkylinePicker />
           {planActions && <>
             <button type="button" disabled={planActions.saving} onClick={planActions.onEdit} className="flex w-full items-center gap-3.5 min-h-14 text-base text-left cursor-pointer disabled:opacity-50 text-foreground">
               <SlidersHorizontal className="size-5 text-muted-foreground" /> Planı düzenle

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { dateKey, isRamadan } from '@/lib/hijri';
 
 type OverlayConfig = {
   variant: 'lanterns' | 'sparkles' | 'eid-fitr';
@@ -43,8 +44,12 @@ export function RamadanEffects() {
     let celebrationTimer: number | undefined;
     let disposed = false;
 
+    // Kandiller Ramazan'da asılır; kutlamalar yıl boyu çalışır.
+    const ramadan = isRamadan(dateKey(new Date()));
+    document.documentElement.toggleAttribute('data-ramadan', ramadan);
+
     const mountAmbience = () => {
-      if (!window.RamadanOverlay || disposed) return;
+      if (!ramadan || !window.RamadanOverlay || disposed) return;
       ambience?.destroy();
       ambience = window.RamadanOverlay.init({
         variant: 'lanterns',

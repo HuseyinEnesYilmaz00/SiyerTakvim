@@ -41,6 +41,7 @@
   --tema-accent-hover: #234f6e;
   --tema-accent-rgb: 44, 96, 133;
   --moon: #ecb64c;
+  --mark-holiday: #d4574a;
   --gold-text: #8a5a0c;
   --lantern-metal: #7894a6;
   --lantern-glass: #efd29e;
@@ -70,6 +71,7 @@
   --tema-accent-hover: #a5cae2;
   --tema-accent-rgb: 143, 188, 217;
   --moon: #f4d084;
+  --mark-holiday: #ef8b7e;
   --gold-text: #f0c56f;
   --lantern-metal: #7595aa;
   --lantern-glass: #ffd48c;
@@ -141,15 +143,15 @@
 body{min-height:100svh;overflow-x:clip}.app-content{position:relative;z-index:2;min-height:100svh;background:transparent}.ramadan-ambience{position:fixed;z-index:1;inset:0;pointer-events:none;overflow:hidden;color:var(--primary);opacity:.48}.hanging-lantern{position:absolute;top:-8px;width:44px;height:180px;transform-origin:top center;animation:lantern-sway 7s ease-in-out infinite alternate}.lantern-left{left:7%;animation-duration:7.5s}.lantern-center{left:48%;top:-45px;transform:scale(.72);animation-delay:-2.4s}.lantern-right{right:9%;transform:scale(.88);animation-duration:6.2s;animation-delay:-4s}.lantern-cord{position:absolute;left:21px;top:0;width:2px;height:92px;background:var(--lantern-metal)}.lantern-cap{position:absolute;left:10px;top:86px;width:24px;height:8px;border-radius:5px 5px 2px 2px;background:var(--lantern-metal)}.lantern-lamp{position:absolute;left:8px;top:94px;width:28px;height:42px;border:4px solid var(--lantern-metal);border-radius:7px 7px 11px 11px;background:var(--lantern-glass);box-shadow:0 0 0 transparent}.lantern-base{position:absolute;left:12px;top:136px;width:20px;height:6px;border-radius:2px 2px 5px 5px;background:var(--lantern-metal)}[data-color-mode="dark"] .ramadan-ambience{opacity:.82}[data-color-mode="dark"] .lantern-lamp{box-shadow:0 0 18px 7px var(--lantern-glow)}@keyframes lantern-sway{from{rotate:-1.8deg}to{rotate:1.8deg}}
 [data-ramadan-overlay="ready"] .hanging-lantern{opacity:0;transition:opacity .35s ease}
 
-.brand-video{position:relative;display:grid;place-items:center;overflow:hidden;mix-blend-mode:screen;clip-path:inset(5%)}
+.brand-video{position:relative;display:grid;place-items:center;overflow:hidden;mix-blend-mode:multiply;clip-path:inset(5%)}
 .brand-video video,.brand-video img{width:100%;height:100%;object-fit:contain}
 .brand-video img{display:none;color:#263f51;padding:9%}
 .brand-video-login{width:min(330px,82vw);aspect-ratio:859/487}
 .brand-video-loading{width:min(280px,76vw);aspect-ratio:859/487}
-.brand-video video{filter:invert(1) contrast(1.5)}
-.brand-video img{filter:invert(1)}
-.ramadan-moon-mark{display:block;mask:url('/ramadan.svg') center/contain no-repeat;-webkit-mask:url('/ramadan.svg') center/contain no-repeat;filter:drop-shadow(0 0 5px rgba(255,255,255,.45));transition:background-color .5s ease,filter .5s ease}
-[data-color-mode="dark"] .ramadan-moon-mark{filter:drop-shadow(0 0 7px currentColor) brightness(1.15)}
+.brand-video video{filter:contrast(1.1)}
+[data-color-mode="dark"] .brand-video{mix-blend-mode:screen}
+[data-color-mode="dark"] .brand-video video{filter:invert(1) contrast(1.5)}
+[data-color-mode="dark"] .brand-video img{filter:invert(1)}
 @media(prefers-reduced-motion:reduce){.brand-video video{display:none}.brand-video img{display:block}}
 
 @keyframes modal-in {
@@ -205,46 +207,56 @@ body{min-height:100svh;overflow-x:clip}.app-content{position:relative;z-index:2;
 .badge-streak { --tone: #e2703a; }
 .badge-note { --tone: #7d6ad6; }
 
-/* Gökyüzü: her sayfa ufuktaki silüetin altından başlar. Renkler günün saatinden gelir. */
-:root { --sky-1: #070d24; --sky-2: #14235a; --sky-3: #35478c; --star: 1; }
-[data-sky="dawn"] { --sky-1: #17255c; --sky-2: #55478a; --sky-3: #d9868a; --star: .45; }
-[data-sky="day"] { --sky-1: #0b3f70; --sky-2: #1c6699; --sky-3: #5aa5cf; --star: 0; }
-[data-sky="dusk"] { --sky-1: #1b1f54; --sky-2: #75386a; --sky-3: #e88f57; --star: .5; }
+/* Gökyüzü: açık temada pastel, koyu temada derin. Renkler günün saatinden gelir, aşağıda sayfaya karışır. */
+:root { --sky-1: #cfd8f0; --sky-2: #e6eaf7; --star: 0; }
+[data-sky="dawn"] { --sky-1: #f8d9cf; --sky-2: #fbebe2; }
+[data-sky="day"] { --sky-1: #c9e3f5; --sky-2: #e5f1f9; }
+[data-sky="dusk"] { --sky-1: #ecd0dc; --sky-2: #f9e3d3; }
+[data-color-mode="dark"] { --sky-1: #0f1c3f; --sky-2: #14233f; --star: .8; }
+[data-color-mode="dark"][data-sky="dawn"] { --sky-1: #1d2347; --sky-2: #3a2b42; --star: .35; }
+[data-color-mode="dark"][data-sky="day"] { --sky-1: #103451; --sky-2: #132c40; --star: 0; }
+[data-color-mode="dark"][data-sky="dusk"] { --sky-1: #262046; --sky-2: #44293a; --star: .4; }
 
 .sky {
-  --foreground: #fff;
-  --muted-foreground: rgba(255, 255, 255, .86);
-  --primary: #f6cf7a;
-  --primary-foreground: #1b1a2e;
-  --secondary-foreground: #fff;
-  --gold-text: #fbe0a3;
-  --input: rgba(255, 255, 255, .5);
-  --ring: #fff;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   margin-inline: calc(50% - 50vw);
-  color: #fff;
-  background: linear-gradient(to bottom, var(--sky-1), var(--sky-2) 66%, var(--sky-3));
+  background: linear-gradient(to bottom, var(--sky-1), var(--sky-2) 55%, var(--background));
 }
 .journey .sky { margin-top: -1.25rem; }
-[data-color-mode="dark"] .sky::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(5, 9, 18, .3); }
-.sky-content { position: relative; max-width: 56rem; margin-inline: auto; padding: 5.5rem 1.25rem 8.25rem; }
-@media (min-width: 640px) { .sky-content { padding: 7rem 1.5rem 11rem; } }
-.sky-line { position: absolute; z-index: -1; inset: auto 0 -1px; width: 100%; height: 124px; fill: var(--background); }
-@media (min-width: 640px) { .sky-line { height: 160px; } }
-.sky-lattice {
-  position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; opacity: .1;
-  -webkit-mask-image: radial-gradient(120% 90% at 50% 0, #000, transparent 75%);
-  mask-image: radial-gradient(120% 90% at 50% 0, #000, transparent 75%);
+.sky-content { position: relative; max-width: 56rem; margin-inline: auto; padding: 3.25rem 1.25rem 7.5rem; }
+@media (min-width: 640px) { .sky-content { padding: 4rem 1.5rem 9.5rem; } }
+[data-skyline="yok"] .sky-content { padding-bottom: 2.5rem; }
+.sky-line { position: absolute; z-index: -1; inset: auto 0 0; height: 88px; }
+@media (min-width: 640px) { .sky-line { height: 128px; } }
+.sky-line .skyline { display: none; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+[data-skyline="istanbul"] .is-istanbul, [data-skyline="medine"] .is-medine, [data-skyline="aksa"] .is-aksa { display: block !important; }
+
+.skyline {
+  --near: color-mix(in srgb, var(--foreground) 24%, var(--background));
+  --far: color-mix(in srgb, var(--foreground) 11%, var(--background));
+  display: block; width: 100%; height: 100%;
 }
+.skyline .near { fill: var(--near); }
+.skyline .far { fill: var(--far); }
+.skyline .line { fill: none; stroke: var(--near); stroke-linecap: round; stroke-linejoin: round; }
+.skyline .green { fill: color-mix(in srgb, #2f9c68 48%, var(--background)); }
+.skyline .gold { fill: color-mix(in srgb, #e0a32e 62%, var(--background)); }
+
+.skyline-swatch {
+  display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 1rem;
+  background: linear-gradient(var(--sky-1), var(--sky-2) 55%, var(--background));
+  outline: 2px solid transparent; outline-offset: 3px; transition: outline-color .2s;
+}
+input:checked + .skyline-swatch { outline-color: var(--primary); }
+.skyline-swatch .skyline { height: 100%; }
+
 .sky-stars { position: absolute; z-index: -1; inset: 0; opacity: var(--star); }
-.sky-stars i { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: twinkle 5s ease-in-out infinite; }
+.sky-stars i { position: absolute; border-radius: 50%; background: #fff; animation: twinkle 5s ease-in-out infinite; }
 @keyframes twinkle { 50% { opacity: .35; } }
-.moon { filter: drop-shadow(0 0 22px rgba(255, 226, 160, .45)); overflow: visible; }
-.moon-ring { transition: stroke-dasharray .7s cubic-bezier(.32, .72, 0, 1); }
-@media (prefers-reduced-motion: reduce) { .sky-stars i { animation: none; } .moon-ring { transition: none; } }
-.sky-splash { min-height: 100svh; display: grid; place-items: center; }
+.day-ring { transition: stroke-dasharray .7s cubic-bezier(.32, .72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .sky-stars i { animation: none; } .day-ring { transition: none; } }
 
 /* Çerçevesiz form alanı: yalnızca yazı çizgisi. */
 .field-line {
@@ -274,3 +286,7 @@ body{min-height:100svh;overflow-x:clip}.app-content{position:relative;z-index:2;
 }
 
 .pwa-prompt{position:fixed;z-index:75;right:16px;bottom:86px;width:min(390px,calc(100vw - 32px));display:flex;align-items:center;gap:11px;padding:12px;border-radius:18px;background:var(--card);color:var(--foreground);box-shadow:0 18px 50px rgba(18,38,52,.2)}.pwa-prompt img{width:42px;height:42px;border-radius:12px}.pwa-prompt>div{min-width:0;flex:1}.pwa-prompt strong,.pwa-prompt span{display:block}.pwa-prompt strong{font-size:.86rem}.pwa-prompt span{font-size:.72rem;color:var(--muted-foreground);margin-top:2px}.pwa-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:999px;background:var(--primary);color:var(--primary-foreground);padding:9px 11px;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}.pwa-action svg{width:14px;height:14px}.pwa-close{position:absolute;right:-7px;top:-8px;width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:var(--card);color:var(--muted-foreground);cursor:pointer}.pwa-close svg{width:13px;height:13px}.pwa-help-backdrop{position:fixed;z-index:100;inset:0;display:grid;place-items:center;padding:20px;background:rgba(8,18,25,.48)}.pwa-help{width:min(390px,100%);padding:25px;border-radius:22px;background:var(--card);color:var(--foreground);box-shadow:0 24px 70px rgba(0,0,0,.28)}.pwa-help>svg{width:30px;height:30px;color:var(--primary)}.pwa-help h2{font-size:1.1rem;margin:12px 0}.pwa-help ol{padding-left:21px;color:var(--muted-foreground);font-size:.88rem;line-height:1.6}.pwa-help .pwa-action{width:100%;margin-top:14px}@media(max-width:520px){.pwa-prompt{left:12px;right:12px;bottom:84px;width:auto}.pwa-prompt span{display:none}}
+
+/* Kandiller yalnızca Ramazan'da asılır. */
+[data-ramadan] .sky-content { padding-top: 7rem !important; }
+html:not([data-ramadan]) .ramadan-ambience { display: none; }

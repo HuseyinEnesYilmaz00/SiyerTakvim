@@ -15,7 +15,7 @@ const steps = [
   },
   {
     title: 'Takvim',
-    detail: 'Ramazan’a kalan süreyi, yolculuk ilerlemeni ve tamamladığın günleri tek bakışta görürsün. Bir güne dokunarak ayrıntısını açabilirsin.',
+    detail: 'Aylar arasında gezebilir, hicri günü, resmî tatilleri, dinî günleri ve tamamladığın günleri birlikte görürsün. Bir güne dokunarak ayrıntısını açabilirsin.',
     section: 'calendar' as Section,
     icon: Calendar,
   },
@@ -27,7 +27,7 @@ const steps = [
   },
   {
     title: 'Bildirimler ve tercihler',
-    detail: 'Profil sayfasından günlük hatırlatma saatini seçebilir, rozetlerini inceleyebilir ve uygun olduğunda Seri Koruma Modu’nu yönetebilirsin.',
+    detail: 'Profil sayfasından günlük hatırlatma saatini ve sayfa başındaki silüeti seçebilir, rozetlerini inceleyebilir ve uygun olduğunda Seri Koruma Modu’nu yönetebilirsin.',
     section: 'profile' as Section,
     icon: Bell,
   },

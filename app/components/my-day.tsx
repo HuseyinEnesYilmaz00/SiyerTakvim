@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Cloud,
   Feather,
@@ -18,23 +20,26 @@ import {
 } from 'lucide-react';
 import {
   availableTasks,
-  dayDate,
   hijriLabel,
   lightenableTask,
   taskAmount,
   taskTitle,
   type Day,
 } from '@/lib/planner';
-import { ramadanStartFor } from '@/lib/hijri';
+import { addDays, hijriDate, mondayOf, ramadanStartFor } from '@/lib/hijri';
 import type { BadgeDefinition } from '@/lib/badges';
 import { glass } from '@/lib/glass';
 import { Moon as MoonPhase } from './moon';
 import { Sky } from './sky';
-import { arabicMonths } from '@/lib/arabic-months';
+import { longDate } from '@/lib/month-grid';
+import { marksFor } from '@/lib/public-holidays';
 
 export function MyDay({
   today,
+  date,
+  days,
   day,
+  onSelectDate,
   saving,
   onTask,
   onLighten,
@@ -42,7 +47,10 @@ export function MyDay({
   weeklyNotice,
 }: {
   today: string;
+  date: string;
+  days: Day[];
   day?: Day;
+  onSelectDate: (date: string) => void;
   saving: boolean;
   onTask: (id: string, done: boolean) => BadgeDefinition[];
   onLighten: () => void;
@@ -106,7 +114,8 @@ export function MyDay({
   }
 
   const doneCount = tasks.filter((task) => task.done).length;
-  const hijri = day ? hijriLabel(day.date).split(' ') : undefined;
+  const week = Array.from({ length: 7 }, (_, index) => addDays(mondayOf(date), index));
+  const marks = marksFor(date);
 
   const moodOptions = [
     { value: 'huzurlu', icon: Moon, label: 'Huzurlu' },
@@ -124,43 +133,67 @@ export function MyDay({
 
   return (
     <section className="max-w-2xl mx-auto space-y-12 relative">
-      {/* Gün başlığı: tarih ve o gecenin ayı */}
-      <Sky className="flex flex-col items-center text-center">
-        <p className="text-base text-muted-foreground">
-          {day
-            ? dayDate(day.date).toLocaleDateString('tr-TR', {
-                day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul',
-              })
-            : 'Üç Aylar'}
-        </p>
-        {hijri && (
-          <MoonPhase
-            day={Number(hijri[0])}
-            progress={tasks.length ? doneCount / tasks.length : undefined}
-            className="size-40 sm:size-48 mt-4"
-          />
-        )}
-        <h1 className="mt-4 text-5xl sm:text-7xl font-semibold leading-none tracking-tight text-foreground">
-          {hijri ? hijri.slice(0, -1).join(' ') : 'Günüm'}
-        </h1>
-        {hijri && (
-          <p className="mt-3 text-lg text-[var(--gold-text)]">
-            {arabicMonths[hijri[1]] && <span lang="ar" dir="rtl">{arabicMonths[hijri[1]]}</span>} {hijri.at(-1)}
-          </p>
-        )}
-        {tasks.length > 0 && (
-          <p className="mt-3 text-base text-muted-foreground">
-            {doneCount === tasks.length ? 'Bugünün hepsi tamam' : `${tasks.length} görev, ${doneCount} tamamlandı`}
-          </p>
-        )}
-      </Sky>
+      {/* Gün başlığı ve hafta şeridi */}
+      <Sky className="!max-w-[45rem]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-base text-muted-foreground">
+              {longDate(date, { weekday: 'long' })}{date === today && ', bugün'}
+            </p>
+            <h1 className="mt-1.5 text-[2.75rem] sm:text-6xl font-semibold leading-none tracking-tight text-foreground">
+              {longDate(date, { day: 'numeric', month: 'long' })}
+            </h1>
+            <p className="mt-3 flex items-center gap-2 text-sm sm:text-base text-muted-foreground">
+              <MoonPhase day={hijriDate(date).day} className="size-5" /> {hijriLabel(date)}
+            </p>
+          </div>
+          <div className="flex items-center -mr-2">
+            <button type="button" aria-label="Önceki hafta" onClick={() => onSelectDate(addDays(date, -7))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}><ChevronLeft className="size-5" /></button>
+            <button type="button" aria-label="Sonraki hafta" onClick={() => onSelectDate(addDays(date, 7))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}><ChevronRight className="size-5" /></button>
+          </div>
+        </div>
 
+        {marks.map((mark) => (
+          <p key={mark.title} className="mt-3 text-base font-medium text-[var(--gold-text)]">{mark.title}</p>
+        ))}
+
+        <div className="mt-7 grid grid-cols-7 -mx-1.5">
+          {week.map((key) => {
+            const planned = days.find((item) => item.date === key);
+            const weekTasks = planned ? availableTasks(planned) : [];
+            const share = weekTasks.length ? weekTasks.filter((task) => task.done).length / weekTasks.length : 0;
+            const active = key === date;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                aria-current={key === today ? 'date' : undefined}
+                aria-label={`${longDate(key, { day: 'numeric', month: 'long', weekday: 'long' })}${weekTasks.length ? `, yüzde ${Math.round(share * 100)} tamam` : ''}`}
+                onClick={() => onSelectDate(key)}
+                className="group flex flex-col items-center gap-2 cursor-pointer outline-none"
+              >
+                <span className={`text-[13px] ${active ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>{longDate(key, { weekday: 'short' })}</span>
+                <span className="relative size-11 flex items-center justify-center rounded-full group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring">
+                  <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" fill="none" aria-hidden="true">
+                    <circle cx="22" cy="22" r="20.5" stroke="currentColor" strokeOpacity=".14" strokeWidth="2" />
+                    {share > 0 && <circle className="day-ring" cx="22" cy="22" r="20.5" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" pathLength="100" strokeDasharray={`${share * 100} 100`} />}
+                  </svg>
+                  <span className={`size-9 rounded-full flex items-center justify-center text-base tabular-nums ${active ? 'bg-primary text-primary-foreground font-semibold' : key === today ? 'text-primary font-semibold' : 'text-foreground group-hover:bg-primary/8'}`}>{Number(key.slice(8))}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Sky>
 
       {/* Yapılacaklar: sabahtan akşama tek bir akış */}
       <article className={glass.card}>
         <div className="flex items-baseline justify-between gap-4 mb-6">
           <h2 className={glass.title}>Yapılacaklar</h2>
-          {day?.startTime && <span className="text-sm text-muted-foreground">Başlangıç: {day.startTime}</span>}
+          {tasks.length > 0 && <span className="text-sm text-muted-foreground">
+            {day?.startTime ? `Başlangıç: ${day.startTime}, ` : ''}{doneCount} / {tasks.length} tamam
+          </span>}
         </div>
 
         <div className="space-y-4">
@@ -271,7 +304,7 @@ export function MyDay({
                   {day.reflection.text}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {hijriLabel(day.date)} tarihinde yazdın.
+                  {longDate(day.date, { day: 'numeric', month: 'long', year: 'numeric' })} tarihinde yazdın.
                 </p>
               </div>
             ) : reflectionSealed ? (

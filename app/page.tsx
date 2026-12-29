@@ -24,7 +24,6 @@ import {
   catalog,
   dateKey,
   dayDate,
-  hijriLabel,
   makePlan,
   planCoverageIssues,
   addDays,
@@ -57,6 +56,7 @@ import { PlanEditor } from './components/plan-editor';
 import { AppTour } from './components/app-tour';
 import { NotificationPermissionPrompt } from './components/notification-permission-prompt';
 import { BrandVideo, LoadingVideo } from './components/loading-video';
+import { longDate } from '@/lib/month-grid';
 import { Sky } from './components/sky';
 import { Dock, Profile, type Section } from './components/sections';
 
@@ -118,12 +118,11 @@ function Week({ days }: { days: Day[] }) {
   return (
     <div className="mt-12 divide-y divide-border">
       {days.map((day) => {
-        const [number, ...month] = hijriLabel(day.date).split(' ').slice(0, -1);
         return (
           <article className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] gap-4 py-6 first:pt-0" key={day.date}>
             <h3 className="text-foreground">
-              <span className="block text-3xl sm:text-4xl font-light tabular-nums leading-none">{number}</span>
-              <span className="block text-sm mt-1.5">{month.join(' ')}</span>
+              <span className="block text-3xl sm:text-4xl font-light tabular-nums leading-none">{Number(day.date.slice(8))}</span>
+              <span className="block text-sm mt-1.5">{longDate(day.date, { month: 'long' })}, {longDate(day.date, { weekday: 'short' })}</span>
               <span className="block text-[13px] font-normal text-muted-foreground mt-0.5">
                 {periods[day.period]}{day.startTime ? ' · ' + day.startTime : ''}
               </span>
@@ -821,7 +820,7 @@ function Account() {
 
   return (
     <main className="min-h-svh bg-transparent px-5 pb-16">
-      <Sky className="flex flex-col items-center text-center !pt-24 sm:!pt-28">
+      <Sky className="flex flex-col items-center text-center !pt-12 sm:!pt-16">
         <BrandVideo className="brand-video-login" />
         <p className="text-base text-muted-foreground">
           Yıl boyu kişisel manevi gelişim planın.
@@ -1140,7 +1139,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
       {/* Ana Gövde */}
       {journey && <AppTour userId={user.id} onNavigate={setView} />}
       {journey && <NotificationPermissionPrompt userId={user.id} />}
-      <main className="max-w-4xl mx-auto px-5 sm:px-6 py-5 has-dock">
+      <main className={`${view === 'calendar' ? 'max-w-5xl' : 'max-w-4xl'} mx-auto px-5 sm:px-6 py-5 has-dock`}>
         {error && (
           <p
             role="alert"
@@ -1324,7 +1323,11 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
               />
             ) : (
               <MyDay
+                key={selectedDate}
                 today={today}
+                date={selectedDate}
+                days={journey?.days ?? []}
+                onSelectDate={setSelectedDate}
                 day={currentDay}
                 saving={saving}
                 weeklyNotice={currentWeeklyNotice}

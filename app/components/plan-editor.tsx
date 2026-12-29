@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, CalendarPlus, Download, Plus, Save, Trash2 } from 'lucide-react';
 import { addDays, dayDate, hijriLabel, taskTitle, type Day, type Task } from '@/lib/planner';
 import { glass } from '@/lib/glass';
+import { longDate } from '@/lib/month-grid';
 import { Sky } from './sky';
 
 const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gece: 'Gece', gun_boyu: 'Gün boyu' } as const;
@@ -133,7 +134,7 @@ export function PlanEditor({
 
       {selectedDay && <article key={selectedDay.date} className={glass.card}>
         <div className={glass.cardHead}>
-          <div><h2 className="text-xl font-semibold tracking-tight text-foreground">{hijriLabel(selectedDay.date)}</h2><p className="text-sm text-muted-foreground mt-0.5">{selectedDay.date}</p></div>
+          <div><h2 className="text-xl font-semibold tracking-tight text-foreground">{longDate(selectedDay.date, { day: 'numeric', month: 'long', weekday: 'long' })}</h2><p className="text-sm text-muted-foreground mt-0.5">{hijriLabel(selectedDay.date)}</p></div>
           <button type="button" onClick={() => addTask(selectedDay.date)} className={`${glass.btnSecondary} px-4 py-2.5 inline-flex items-center gap-1.5 shrink-0`}>
             <Plus className="size-3.5" /> Görev ekle
           </button>
