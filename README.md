@@ -27,7 +27,10 @@ Yayın, Cloudflare Workers Builds ile yapılır: `main` dalına giren her deği�
 
 ### Veritabanı migrasyonları
 
-Veritabanı Supabase'dedir ve Cloudflare yayını migrasyonları **uygulamaz**. `supabase/migrations` altına yeni dosya ekleyen bir değişiklikte, dosya önce Supabase SQL Editor'da bir kez çalıştırılır, sonra değişiklik `main` dalına alınır. Edge Function'lar da ayrıca dağıtılır.
+Veritabanı Supabase'dedir ve Cloudflare yayını migrasyonları **uygulamaz**. Depo Supabase GitHub entegrasyonuna da bağlıdır. Supabase'de Project Settings > Integrations altındaki "Deploy to production" ayarı:
+
+- **Açıksa** `supabase/migrations` altındaki yeni dosyalar `main` dalına girince Supabase tarafından uygulanır; aynı SQL ayrıca elle çalıştırılmaz.
+- **Kapalıysa** yeni dosya önce SQL Editor'da bir kez çalıştırılır, sonra değişiklik `main` dalına alınır.
 
 ## Pilot doğrulaması
 
