@@ -56,7 +56,11 @@ import { PlanEditor } from './components/plan-editor';
 import { AppTour } from './components/app-tour';
 import { NotificationPermissionPrompt } from './components/notification-permission-prompt';
 import { BrandVideo, LoadingVideo } from './components/loading-video';
-import { longDate } from '@/lib/month-grid';
+import { longDate, monthOf } from '@/lib/month-grid';
+import type { CalendarEvent } from '@/lib/events';
+import { useEvents } from '@/lib/use-events';
+import { EventDialog } from './components/event-dialog';
+import { GoogleCalendarSettings } from './components/google-calendar-settings';
 import { Sky } from './components/sky';
 import { Dock, Profile, type Section } from './components/sections';
 
@@ -941,6 +945,14 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
   const today = dateKey(new Date());
   const journeyToday = today;
   const [selectedDate, setSelectedDate] = useState(journeyToday);
+  const calendar = useEvents(user.id);
+  const { showMonth } = calendar;
+  const [eventForm, setEventForm] = useState<{ date: string; event?: CalendarEvent }>();
+  const addEvent = (date: string) => setEventForm({ date });
+  const editEvent = (event: CalendarEvent) => setEventForm({ date: event.startDate, event });
+  useEffect(() => {
+    if (view === 'day') showMonth(monthOf(selectedDate));
+  }, [view, selectedDate, showMonth]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1159,6 +1171,13 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
           </p>
         )}
 
+        {calendar.ownFailed && (view === 'day' || view === 'calendar') && (
+          <p role="alert" className={`${glass.notice} items-center`}>
+            Etkinliklerin yüklenemedi.
+            <button type="button" onClick={calendar.retry} className={`${glass.btnQuiet} px-3 min-h-11`}>Tekrar dene</button>
+          </p>
+        )}
+
         <AnimatePresence mode="wait">
           <motion.div key={journey === undefined ? 'loading' : planning ? 'planning' : view} {...gecisProps}>
             {journey === undefined ? (
@@ -1296,7 +1315,10 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                       }
                     : undefined
                 }
-              />
+              >
+                <GoogleCalendarSettings link={calendar.link} onConnect={calendar.connect}
+                  onDisconnect={calendar.disconnect} onRetry={calendar.retry} />
+              </Profile>
             ) : view === 'editor' && (draft || journey) ? (
               <PlanEditor
                 days={draft?.days ?? journey!.days}
@@ -1325,6 +1347,10 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                 today={today}
                 initialDate={currentDate}
                 days={journey?.days}
+                events={calendar.events}
+                onMonth={showMonth}
+                onAddEvent={addEvent}
+                onEditEvent={editEvent}
                 onOpenDay={(date) => {
                   setSelectedDate(date);
                   setView('day');
@@ -1336,6 +1362,9 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                 today={today}
                 date={selectedDate}
                 days={journey?.days ?? []}
+                events={calendar.events}
+                onAddEvent={addEvent}
+                onEditEvent={editEvent}
                 onSelectDate={setSelectedDate}
                 day={currentDay}
                 saving={saving}
@@ -1372,6 +1401,22 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
           </motion.div>
         </AnimatePresence>
       </main>
+
+      {eventForm && (
+        <EventDialog
+          event={eventForm.event}
+          date={eventForm.date}
+          onClose={() => setEventForm(undefined)}
+          onSave={async (draft) => {
+            await calendar.save(draft, eventForm.event?.id);
+            toast.success(eventForm.event ? 'Etkinlik güncellendi.' : 'Etkinlik eklendi.');
+          }}
+          onDelete={async () => {
+            await calendar.remove(eventForm.event!.id);
+            toast.success('Etkinlik silindi.');
+          }}
+        />
+      )}
 
       <Dock
         selected={view === 'survey' || view === 'preview' || view === 'editor' ? 'day' : view}

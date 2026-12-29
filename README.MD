@@ -98,6 +98,8 @@ npm run dev
 
 Ortam değişkenlerini `.env.local` dosyasında yapılandırmanız gerekir.
 
+Google Takvim bağlantısı isteğe bağlıdır ve sunucuda `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ve `SUPABASE_SERVICE_ROLE_KEY` ister. Google istemcisinde izin verilen yönlendirme adresi `https://<alan-adı>/api/google-calendar/callback` olmalıdır (yerelde `http://localhost:3000/api/google-calendar/callback`).
+
 Uygulamayı tarayıcınızda açın:
 
 ```text

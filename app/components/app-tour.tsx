@@ -15,7 +15,7 @@ const steps = [
   },
   {
     title: 'Takvim',
-    detail: 'Aylar arasında gezebilir, hicri günü, resmî tatilleri, dinî günleri ve tamamladığın günleri birlikte görürsün. Bir güne dokunarak ayrıntısını açabilirsin.',
+    detail: 'Aylar arasında gezebilir, hicri günü, resmî tatilleri, dinî günleri ve tamamladığın günleri birlikte görürsün. Artı düğmesiyle kendi etkinliğini ekleyebilir, Profil’den Google Takvim’ini bağlayabilirsin. Bir güne dokunarak ayrıntısını açabilirsin.',
     section: 'calendar' as Section,
     icon: Calendar,
   },
