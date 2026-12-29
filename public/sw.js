@@ -1,4 +1,5 @@
 const CACHE_VERSION = 'siyer-takvim-v4';
+const PUSH_CACHE = 'siyer-push';
 const APP_SHELL = ['/', '/offline.html', '/manifest.webmanifest', '/siyer-takvim-icon-192.png', '/siyer-takvim-icon-512.png', '/siyer-takvim-logo.svg', '/intro-loader.webm'];
 
 self.addEventListener('install', event => {
@@ -10,7 +11,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(Promise.all([
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_VERSION).map(key => caches.delete(key)))),
+    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_VERSION && key !== PUSH_CACHE).map(key => caches.delete(key)))),
     self.clients.claim(),
   ]));
 });
@@ -64,4 +65,22 @@ self.addEventListener('notificationclick', event => {
     const existing = clients.find(client => new URL(client.url).origin === self.location.origin);
     return existing ? existing.focus() : self.clients.openWindow(event.notification.data?.url || '/');
   }));
+});
+
+// Tarayıcı push adresini arka planda yenileyebilir. Sunucuya yeni adres
+// bildirilmezse uygulama tekrar açılana kadar hatırlatma gelmez.
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(PUSH_CACHE);
+    const saved = await (await cache.match('/__push'))?.json();
+    if (!saved) return;
+    const key = Uint8Array.from(atob(saved.publicKey.replace(/-/g, '+').replace(/_/g, '/')), character => character.charCodeAt(0));
+    const subscription = await self.registration.pushManager.getSubscription() ??
+      await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const response = await fetch('/api/push-subscription/renew', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldEndpoint: saved.endpoint, subscription: subscription.toJSON() }),
+    });
+    if (response.ok) await cache.put('/__push', Response.json({ endpoint: subscription.endpoint, publicKey: saved.publicKey }));
+  })());
 });

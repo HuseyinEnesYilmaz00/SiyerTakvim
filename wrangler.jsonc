@@ -1,10 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "siyer-takvim",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-12-07",
   // Panelden tanımlanan çalışma zamanı değişkenleri yayın sırasında silinmesin.
   "keep_vars": true,
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" }
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "triggers": { "crons": ["* * * * *"] }
 }

@@ -48,7 +48,16 @@ Uygulama manifest, 192/512 px ikonlar, özel kurulum istemi ve service worker il
 
 Yeni service worker hazır olduğunda uygulama içi güncelleme bildirimi gösterilir. iPhone ve iPad kullanıcılarına Safari'nin Ana Ekrana Ekle adımları sunulur. Genel görev bildirimlerinin abonelik ve zamanlama altyapısı ayrıdır; bildirim izni yalnızca kullanıcının açık eylemiyle istenir.
 
-Günlük hatırlatıcı için `202612080001_push_notifications.sql` migrasyonunu uygula. Supabase Edge Function olarak `send-daily-reminders` klasörünü dağıt; `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` ve isteğe bağlı `CRON_SECRET` secret'larını tanımla. Function'ı Supabase Cron ile beş dakikada bir çalıştır. Tarayıcıdaki public VAPID anahtarı aynı anahtar çiftinin public tarafı olmalıdır.
+Günlük hatırlatıcıyı Worker'ın kendi zamanlayıcısı gönderir (`worker.ts`, `wrangler.jsonc` içindeki `triggers.crons`). Her dakika çalışır, zamanı gelen kayıtlara push yollar ve sıradaki günü kullanıcının saat dilimine göre hesaplar. Kullanıcının uygulamayı açması gerekmez ve bitiş tarihi yoktur.
+
+Kurulum:
+
+1. Supabase'de `202612080001_push_notifications.sql` migrasyonunu uygula.
+2. `npx web-push generate-vapid-keys` ile bir anahtar çifti üret. Yalnızca özel anahtar gerekir; açık anahtar ondan türetilir.
+3. Worker'a iki secret ekle: `npx wrangler secret put VAPID_PRIVATE_KEY` ve `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`. İsteğe bağlı `VAPID_SUBJECT`, push servislerinin sana ulaşabileceği bir `mailto:` veya `https:` adresidir.
+4. Dağıt, Profil sayfasından bildirimleri aç ve “Test bildirimi gönder” düğmesine bas. Bu düğme günlük hatırlatıcıyla aynı yolu kullanır.
+
+Önceki `send-daily-reminders` Supabase Edge Function'ı kaldırıldı. Supabase'de dağıtılmışsa onu ve varsa cron işini sil. Ücretsiz Supabase projeleri yaklaşık bir hafta etkinlik olmayınca duraklatılır; proje duraklatılmışsa ne giriş ne de bildirim çalışır.
 
 ## Ramazan efektleri
 
