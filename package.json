@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
+    "test": "tsx --test tests/*.test.ts",
     "build": "next build --webpack",
     "check": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
@@ -30,6 +31,7 @@
     "@vibedit/next": "^0.2.9",
     "babel-loader": "^9.2.1",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.17",
     "typescript": "5.9.3",
     "wrangler": "4.112.0"
   }

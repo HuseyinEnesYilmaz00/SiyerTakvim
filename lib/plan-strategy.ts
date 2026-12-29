@@ -12,7 +12,7 @@ function clamp(value: number, minimum: number, maximum: number) {
 export function buildRuleStrategy(input: PlanningInput): PlanStrategy {
   const routine = input.preferences.currentRoutine;
   const intention = input.preferences.intention;
-  const startingPercent = routine === 'duzenli' ? 0.75 : routine === 'ara-sira' ? 0.5 : 0.3;
+  const startingPercent = routine === 'duzenli' ? (intention === 'devam' ? 1 : 0.75) : routine === 'ara-sira' ? 0.5 : 0.3;
   const weeklyIncreasePercent = intention === 'gelistir' ? 0.12 : intention === 'basla' ? 0.07 : 0.05;
   return {
     source: 'rules',

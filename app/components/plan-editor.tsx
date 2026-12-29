@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarPlus, Check, Download, Plus, Save, Trash2 } from 'lu
 import { addDays, dayDate, hijriLabel, taskTitle, type Day, type Task } from '@/lib/planner';
 import { glass } from '@/lib/glass';
 
-const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gun_boyu: 'Gün boyu' } as const;
+const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gece: 'Gece', gun_boyu: 'Gün boyu' } as const;
 
 function escapeIcs(value: string) {
   return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');

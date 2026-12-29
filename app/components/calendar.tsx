@@ -17,13 +17,21 @@ import {
   dayDate,
   dayOffset,
   hijriLabel,
-  season,
-  seasonEnd,
-  seasonMonth,
-  seasonStart,
   taskTitle,
   type Day,
 } from '@/lib/planner';
+import { fastingGoals } from '@/lib/activity-catalog';
+import {
+  hijriDate,
+  hijriMonths,
+  hijriMonthStart,
+  isRamadan,
+  nextHijriMonthStart,
+  previousHijriMonthStart,
+  ramadanStartFor,
+  RECEP,
+  SEVVAL,
+} from '@/lib/hijri';
 import { glass } from '@/lib/glass';
 import { specialDayFor } from '@/lib/special-days';
 import { ImsakiyeCard } from './imsakiye-card';
@@ -42,37 +50,36 @@ export function Calendar({
   onOpenDay: (date: string) => void;
 }) {
   const [selected, setSelected] = useState(initialDate);
-  const monthIndex = seasonMonth(selected);
-  const month = season[monthIndex];
-  const nextMonth = season[monthIndex + 1]?.start ?? addDays(seasonEnd, 3);
-  const calendarLabel = (date: string) => date >= seasonEnd
-    ? `${dayOffset(date, seasonEnd) + 1} Şevval 1448`
-    : hijriLabel(date);
-  const offset = (dayDate(month.start).getUTCDay() + 6) % 7;
+  const monthStart = hijriMonthStart(selected);
+  const nextMonth = nextHijriMonthStart(selected);
+  const offset = (dayDate(monthStart).getUTCDay() + 6) % 7;
   const dates = [
     ...Array<string | null>(offset).fill(null),
-    ...Array.from({ length: dayOffset(nextMonth, month.start) }, (_, index) =>
-      addDays(month.start, index)
+    ...Array.from({ length: dayOffset(nextMonth, monthStart) }, (_, index) =>
+      addDays(monthStart, index)
     ),
   ];
 
-  const previous = season[monthIndex - 1]?.start;
-  const next = season[monthIndex + 1]?.start;
+  const previous = previousHijriMonthStart(selected);
   const dayMap = new Map(days.map((day) => [day.date, day]));
   const selectedDay = dayMap.get(selected);
   const selectedTasks = selectedDay ? availableTasks(selectedDay) : [];
   const selectedSpecialDay = specialDayFor(selected);
   const todayDay = dayMap.get(today);
-  const fastingToday = todayDay?.tasks.some(task => task.goal === 'pazartesi_persembe_orucu' || task.goal === 'eyyami_biyd_orucu');
+  const fastingToday = todayDay?.tasks.some(task => fastingGoals.includes(task.goal));
 
   const completed = days.filter((day) => {
     const tasks = availableTasks(day);
     return tasks.length > 0 && tasks.every((task) => task.done);
   }).length;
 
-  const ramadanStart = season[2].start;
-  const totalJourneyDays = Math.max(1, dayOffset(ramadanStart, seasonStart));
-  const elapsed = Math.max(0, Math.min(totalJourneyDays, dayOffset(today, seasonStart)));
+  // Üç Aylar'da Recep'ten, yılın geri kalanında Ramazan Bayramı'ndan itibaren ilerler.
+  const ramadanStart = ramadanStartFor(today);
+  const inThreeMonths = hijriDate(today).month >= RECEP && hijriDate(today).month < SEVVAL;
+  let journeyStart = hijriMonthStart(today);
+  while (hijriDate(journeyStart).month !== (inThreeMonths ? RECEP : SEVVAL)) journeyStart = previousHijriMonthStart(journeyStart);
+  const totalJourneyDays = Math.max(1, dayOffset(ramadanStart, journeyStart));
+  const elapsed = Math.max(0, Math.min(totalJourneyDays, dayOffset(today, journeyStart)));
   const daysLeft = Math.max(0, dayOffset(ramadanStart, today));
   const progress = Math.round((elapsed / totalJourneyDays) * 100);
   const moonAccent = Math.round(22 + progress * 0.38);
@@ -89,7 +96,7 @@ export function Calendar({
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full border border-white/15 bg-white/5 blur-sm"
         />
-        {fastingToday ? <ImsakiyeCard date={today} /> : <div className="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_1.15fr] gap-6 items-center">
+        {fastingToday || isRamadan(today) ? <ImsakiyeCard date={today} /> : <div className="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_1.15fr] gap-6 items-center">
           <div>
             <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200/90">
               <Sparkles className="size-3.5" />
@@ -108,7 +115,7 @@ export function Calendar({
             aria-label={`Ramazan yolculuğunun yüzde ${progress}'i tamamlandı`}
           >
             <div className="flex items-center justify-between text-xs font-medium text-white/85 mb-2.5 -translate-y-4">
-              <span>Üç Aylar</span>
+              <span>{inThreeMonths ? 'Üç Aylar' : 'Ramazan Bayramı'}</span>
               <span className="text-amber-200 font-semibold">Ramazan</span>
             </div>
             <div className="relative h-2 bg-white/20 rounded-full">
@@ -144,7 +151,7 @@ export function Calendar({
             <div className="flex items-center gap-2">
               <CalendarIcon className="size-4 text-muted-foreground" />
               <h2 className="font-semibold text-sm text-foreground">
-                {selected >= seasonEnd ? 'Şevval' : month.name} <span className="font-normal text-muted-foreground">1448</span>
+                {hijriMonths[hijriDate(selected).month - 1]} <span className="font-normal text-muted-foreground">{hijriDate(selected).year}</span>
               </h2>
             </div>
 
@@ -152,8 +159,7 @@ export function Calendar({
               <button
                 type="button"
                 aria-label="Önceki ay"
-                disabled={!previous}
-                onClick={() => previous && setSelected(previous)}
+                onClick={() => setSelected(previous)}
                 className={`${glass.btnSecondary} size-8 flex items-center justify-center p-0`}
               >
                 <ChevronLeft className="size-4" />
@@ -161,8 +167,7 @@ export function Calendar({
               <button
                 type="button"
                 aria-label="Sonraki ay"
-                disabled={!next}
-                onClick={() => next && setSelected(next)}
+                onClick={() => setSelected(nextMonth)}
                 className={`${glass.btnSecondary} size-8 flex items-center justify-center p-0`}
               >
                 <ChevronRight className="size-4" />
@@ -200,7 +205,7 @@ export function Calendar({
                     type="button"
                     aria-pressed={isSelected}
                     aria-current={isToday ? 'date' : undefined}
-                    aria-label={`${calendarLabel(key)}${specialDay ? `, ${specialDay.title}` : ''}${done ? ', tamamlandı' : ''}`}
+                    aria-label={`${hijriLabel(key)}${specialDay ? `, ${specialDay.title}` : ''}${done ? ', tamamlandı' : ''}`}
                     onClick={() => setSelected(key)}
                     className={`relative h-12 sm:h-14 rounded-xl flex flex-col items-center justify-center text-sm font-medium transition-all duration-150 active:scale-95 cursor-pointer border ${
                       isSelected
@@ -214,7 +219,7 @@ export function Calendar({
                               : 'bg-card/70 text-foreground border-border hover:bg-card'
                     }`}
                   >
-                    <span>{key >= seasonEnd ? dayOffset(key, seasonEnd) + 1 : dayOffset(key, month.start) + 1}</span>
+                    <span>{hijriDate(key).day}</span>
                     {specialDay && <MoonStar className={`absolute right-1 top-1 size-2.5 ${isSelected ? 'text-amber-200' : 'text-amber-500'}`} />}
                     {done ? (
                       <Check className="size-3 mt-0.5 opacity-90" />
@@ -256,7 +261,7 @@ export function Calendar({
                     : 'Yaklaşan gün'}
               </p>
               <h2 className="font-semibold text-sm text-foreground mt-0.5">
-                {calendarLabel(selected)}
+                {hijriLabel(selected)}
               </h2>
             </div>
           </div>

@@ -13,17 +13,14 @@ import {
   Waves,
 } from 'lucide-react';
 import {
-  addDays,
   availableTasks,
   hijriLabel,
   lightenableTask,
-  season,
-  seasonEnd,
-  seasonStart,
   taskAmount,
   taskTitle,
   type Day,
 } from '@/lib/planner';
+import { ramadanStartFor } from '@/lib/hijri';
 import type { BadgeDefinition } from '@/lib/badges';
 import { glass } from '@/lib/glass';
 
@@ -51,17 +48,17 @@ export function MyDay({
     ['sabah', 'Sabah'],
     ['ogle', 'Öğle'],
     ['aksam', 'Akşam'],
+    ['gece', 'Gece'],
     ['gun_boyu', 'Gün boyu'],
   ] as const;
-  const upcoming = today < seasonStart;
   const lighten =
     day &&
     !day.lightened &&
-    addDays(day.date, 4) < seasonEnd &&
     tasks.some(lightenableTask);
 
   const future = Boolean(day && day.date > today);
-  const ramadanStarted = today >= season[2].start;
+  // Not, yazıldığı günü izleyen Ramazan'da açılır; Ramazan'da yazılan not hemen okunabilir.
+  const ramadanStarted = Boolean(day && today >= ramadanStartFor(day.date));
   const reflectionSealed = Boolean(day?.reflection);
 
   function completeTask(id: string, done: boolean) {
@@ -120,7 +117,7 @@ export function MyDay({
       <div className="flex items-end justify-between gap-3 px-1">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-            {day ? hijriLabel(day.date) : 'Üç Aylar'}
+            {hijriLabel(day?.date ?? today)}
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-foreground mt-0.5">Günüm</h1>
         </div>
@@ -142,7 +139,7 @@ export function MyDay({
           <div className="flex items-center gap-2">
             <CalendarCheck className="size-4 text-muted-foreground" />
             <h2 className="font-medium text-sm text-foreground">
-              {upcoming ? 'İlk günün planı' : 'Yapılacaklar'}
+              Yapılacaklar
             </h2>
           </div>
           {day?.startTime && (

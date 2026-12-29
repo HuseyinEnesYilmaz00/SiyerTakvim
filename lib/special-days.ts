@@ -1,19 +1,32 @@
+import { addDays, hijriDate, RAMAZAN, RECEP, SABAN, SEVVAL, weekdayOf, ZILHICCE } from './hijri';
+
 export type SpecialDay = {
   title: string;
   kind: 'kandil' | 'baslangic' | 'bayram' | 'arefe';
 };
 
-// 1448 hicri yılı Üç Aylar dönemi dini günleri.
-export const specialDays: Record<string, SpecialDay> = {
-  '2026-12-10': { title: 'Üç Ayların Başlangıcı · Regaib Kandili', kind: 'kandil' },
-  '2027-01-04': { title: 'Miraç Kandili', kind: 'kandil' },
-  '2027-01-22': { title: 'Berat Kandili', kind: 'kandil' },
-  '2027-02-08': { title: 'Ramazan Başlangıcı', kind: 'baslangic' },
-  '2027-03-05': { title: 'Kadir Gecesi', kind: 'kandil' },
-  '2027-03-08': { title: 'Arefe Günü', kind: 'arefe' },
-  '2027-03-09': { title: 'Ramazan Bayramı 1. Gün', kind: 'bayram' },
-  '2027-03-10': { title: 'Ramazan Bayramı 2. Gün', kind: 'bayram' },
-  '2027-03-11': { title: 'Ramazan Bayramı 3. Gün', kind: 'bayram' },
-};
-
-export const specialDayFor = (date: string) => specialDays[date];
+/** Kandiller, gecesi idrak edilen günün tarihinde gösterilir. */
+export function specialDayFor(date: string): SpecialDay | undefined {
+  const { day, month } = hijriDate(date);
+  if (month === 1 && day === 1) return { title: 'Hicrî Yılbaşı', kind: 'baslangic' };
+  if (month === 1 && day === 10) return { title: 'Aşure Günü', kind: 'baslangic' };
+  if (month === 3 && day === 11) return { title: 'Mevlid Kandili', kind: 'kandil' };
+  if (month === RECEP) {
+    const regaib = day <= 7 && weekdayOf(date) === 4;
+    if (day === 1) return regaib
+      ? { title: 'Üç Ayların Başlangıcı · Regaib Kandili', kind: 'kandil' }
+      : { title: 'Üç Ayların Başlangıcı', kind: 'baslangic' };
+    if (regaib) return { title: 'Regaib Kandili', kind: 'kandil' };
+    if (day === 26) return { title: 'Miraç Kandili', kind: 'kandil' };
+  }
+  if (month === SABAN && day === 14) return { title: 'Berat Kandili', kind: 'kandil' };
+  if (month === RAMAZAN) {
+    if (day === 1) return { title: 'Ramazan Başlangıcı', kind: 'baslangic' };
+    if (day === 26) return { title: 'Kadir Gecesi', kind: 'kandil' };
+    if (hijriDate(addDays(date, 1)).month === SEVVAL) return { title: 'Arefe Günü', kind: 'arefe' };
+  }
+  if (month === SEVVAL && day <= 3) return { title: `Ramazan Bayramı ${day}. Gün`, kind: 'bayram' };
+  if (month === ZILHICCE && day === 9) return { title: 'Arefe Günü', kind: 'arefe' };
+  if (month === ZILHICCE && day >= 10 && day <= 13) return { title: `Kurban Bayramı ${day - 9}. Gün`, kind: 'bayram' };
+  return undefined;
+}
