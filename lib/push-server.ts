@@ -27,6 +27,16 @@ export function vapidPublicKey(): string | null {
   } catch { return null; }
 }
 
+/** Herkese açık anahtar girilmişse veritabanı anlaşılmaz bir izin hatası verir; nedeni açıkça söyle. */
+export function serviceKeyProblem(): string | null {
+  const key = serviceKey();
+  let role = '';
+  try { role = JSON.parse(Buffer.from(key.split('.')[1] ?? '', 'base64url').toString()).role; } catch { /* Yeni tip anahtar JWT değildir. */ }
+  return key.startsWith('sb_publishable_') || role === 'anon'
+    ? 'Cloudflare’deki SUPABASE_SERVICE_ROLE_KEY herkese açık anahtar. Yerine sb_secret_ ile başlayan gizli anahtarı ekle.'
+    : null;
+}
+
 export const pushConfigured = () => Boolean(serviceKey() && vapidPublicKey());
 
 export const adminClient = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey(), {
