@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { LocateFixed, MoonStar, Sunrise } from 'lucide-react';
+import { glass } from '@/lib/glass';
 
 type StoredLocation = { lat: number; lon: number };
 type Times = { imsak: string; aksam: string; timezone?: string };
@@ -45,17 +46,17 @@ export function ImsakiyeCard({ date }: { date: string }) {
     }, () => { setLoading(false); setError('Konum izni verilmedi. Tarayıcı ayarlarından açabilirsin.'); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 86_400_000 });
   }
 
-  return <div className="relative z-10">
-    <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-200/90"><MoonStar className="size-3.5" /> Bugün oruç günü</p>
-    <h1 className="mt-1.5 text-2xl font-bold tracking-tight">İmsakiye</h1>
-    {times ? <div className="mt-4 grid max-w-sm grid-cols-2 gap-3">
-      <div className="rounded-xl border border-white/20 bg-white/10 p-3"><span className="flex items-center gap-1.5 text-xs text-white/75"><Sunrise className="size-3.5" /> İmsak</span><strong className="mt-1 block text-xl">{times.imsak}</strong></div>
-      <div className="rounded-xl border border-white/20 bg-white/10 p-3"><span className="flex items-center gap-1.5 text-xs text-white/75"><MoonStar className="size-3.5" /> Akşam ezanı</span><strong className="mt-1 block text-xl">{times.aksam}</strong></div>
-    </div> : <div className="mt-3">
-      <p className="max-w-md text-sm text-white/80">Bulunduğun konuma göre imsak ve akşam ezanı saatlerini gösterelim.</p>
-      <button type="button" disabled={loading} onClick={requestLocation} className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20"><LocateFixed className="size-3.5" /> {loading ? 'Vakitler alınıyor…' : 'Konumumu kullan'}</button>
+  return <div>
+    <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><MoonStar className="size-4 text-[var(--gold-text)]" /> Bugün oruç günü</p>
+    <h1 className="mt-1 text-[2.5rem] sm:text-6xl font-semibold leading-[1.05] tracking-tight text-foreground">İmsakiye</h1>
+    {times ? <dl className="mt-7 flex flex-wrap gap-x-14 gap-y-5">
+      <div><dt className="flex items-center gap-1.5 text-sm text-muted-foreground"><Sunrise className="size-4" /> İmsak</dt><dd className="mt-1 text-4xl font-light tabular-nums text-foreground">{times.imsak}</dd></div>
+      <div><dt className="flex items-center gap-1.5 text-sm text-muted-foreground"><MoonStar className="size-4" /> Akşam ezanı</dt><dd className="mt-1 text-4xl font-light tabular-nums text-foreground">{times.aksam}</dd></div>
+    </dl> : <div className="mt-3">
+      <p className="max-w-md text-base leading-relaxed text-muted-foreground">Bulunduğun konuma göre imsak ve akşam ezanı saatlerini gösterelim.</p>
+      <button type="button" disabled={loading} onClick={requestLocation} className={`${glass.btnPrimary} mt-5 inline-flex items-center gap-2 px-5 py-3`}><LocateFixed className="size-4" /> {loading ? 'Vakitler alınıyor…' : 'Konumumu kullan'}</button>
     </div>}
-    {error && <p className="mt-2 text-xs text-amber-100">{error}</p>}
-    <p className="mt-2 text-[10px] text-white/60">Vakitler Diyanet hesaplama yöntemiyle yaklaşık olarak hesaplanır.</p>
+    {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+    <p className="mt-4 text-[13px] text-muted-foreground">Vakitler Diyanet hesaplama yöntemiyle yaklaşık olarak hesaplanır.</p>
   </div>;
 }

@@ -195,17 +195,17 @@ export function Onboarding({
   };
 
   return (
-    <section className="max-w-xl mx-auto py-4 space-y-5">
-      <div className="space-y-2 px-1">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span className="font-semibold uppercase tracking-wider text-primary">
+    <section className="max-w-xl mx-auto space-y-10">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">
             Siyer Takvim · Hesap oluştur
           </span>
           <span>
             Adım {index + 1} / {steps.length}
           </span>
         </div>
-        <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden border border-border">
+        <div className="h-1 w-full rounded-full bg-primary/15 overflow-hidden">
           <motion.div
             className="h-full bg-primary rounded-full"
             initial={false}
@@ -213,7 +213,7 @@ export function Onboarding({
             transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
           />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground pt-1">
+        <h1 className="text-4xl sm:text-5xl font-semibold leading-[1.1] tracking-tight text-foreground pt-5">
           {titles[step]}
         </h1>
       </div>
@@ -226,10 +226,10 @@ export function Onboarding({
             key={step}
             {...gecisProps}
             onSubmit={submit}
-            className={`${glass.card} p-5 sm:p-6 space-y-4`}
+            className={"space-y-6"}
           >
             {step === 'name' && (
-              <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <label className="block space-y-1 text-sm text-muted-foreground">
                 <span>Hitap adı</span>
                 <input
                   name="displayName"
@@ -244,8 +244,8 @@ export function Onboarding({
             )}
 
             {step === 'account' && (
-              <div className="space-y-3.5">
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <div className="space-y-6">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>E-posta</span>
                   <input
                     name="email"
@@ -256,7 +256,7 @@ export function Onboarding({
                     className={glass.input}
                   />
                 </label>
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Şifre</span>
                   <input
                     name="password"
@@ -272,7 +272,7 @@ export function Onboarding({
             )}
 
             {step === 'gender' && (
-              <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <label className="block space-y-1 text-sm text-muted-foreground">
                 <span>Cinsiyet</span>
                 <select
                   required
@@ -295,8 +295,8 @@ export function Onboarding({
             )}
 
             {step === 'life' && (
-              <div className="space-y-3.5">
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <div className="space-y-6">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Hangisi seni daha iyi anlatıyor?</span>
                   <select
                     required
@@ -316,7 +316,7 @@ export function Onboarding({
                 </label>
 
                 {details.role === 'ikisi' && (
-                  <label className="block space-y-1.5 text-sm font-medium text-foreground">
+                  <label className="block space-y-1 text-sm text-muted-foreground">
                     <span>Öğrenim düzeyin</span>
                     <select
                       value={details.education ?? 'universite'}
@@ -338,11 +338,11 @@ export function Onboarding({
             )}
 
             {step === 'academic' && (
-              <div className="space-y-3.5">
-                <p className="text-xs text-muted-foreground">
+              <div className="space-y-6">
+                <p className="text-sm text-muted-foreground">
                   Final takvimin belli değilse final alanlarını boş bırakabilirsin. Tek tek sınav tarihi istemeyeceğiz.
                 </p>
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Dönem bitişi</span>
                   <input
                     type="date"
@@ -351,7 +351,7 @@ export function Onboarding({
                     className={glass.input}
                   />
                 </label>
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Finallerin başlangıcı</span>
                   <input
                     type="date"
@@ -360,7 +360,7 @@ export function Onboarding({
                     className={glass.input}
                   />
                 </label>
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Finallerin bitişi</span>
                   <input
                     type="date"
@@ -373,8 +373,8 @@ export function Onboarding({
             )}
 
             {step === 'exams' && (
-              <div className="space-y-3.5">
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <div className="space-y-6">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Dönem bitişi</span>
                   <input
                     type="date"
@@ -383,12 +383,12 @@ export function Onboarding({
                     className={glass.input}
                   />
                 </label>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Bildiğin sınav günlerini ekleyebilirsin.
                 </p>
                 {examDates.map((date, i) => (
                   <div key={i} className="flex items-end gap-2">
-                    <label className="flex-1 block space-y-1 text-xs font-medium text-muted-foreground">
+                    <label className="flex-1 block space-y-1 text-sm text-muted-foreground">
                       <span>Sınav {i + 1}</span>
                       <input
                         type="date"
@@ -418,7 +418,7 @@ export function Onboarding({
                   <button
                     type="button"
                     onClick={() => setExamDates((previous) => [...previous, ''])}
-                    className={`${glass.btnSecondary} px-3.5 py-2 inline-flex items-center gap-1.5`}
+                    className={`${glass.btnSecondary} px-5 py-2.5 inline-flex items-center gap-1.5`}
                   >
                     <Plus className="size-3.5" />
                     <span>Sınav tarihi ekle</span>
@@ -437,8 +437,8 @@ export function Onboarding({
             )}
 
             {step === 'work' && (
-              <div className="space-y-3.5">
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <div className="space-y-6">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Çalışma düzenin</span>
                   <select
                     required
@@ -471,8 +471,8 @@ export function Onboarding({
             )}
 
             {step === 'sleep' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Genellikle kaçta yatarsın?</span>
                   <input
                     required
@@ -482,7 +482,7 @@ export function Onboarding({
                     className={glass.input}
                   />
                 </label>
-                <label className="block space-y-1.5 text-sm font-medium text-foreground">
+                <label className="block space-y-1 text-sm text-muted-foreground">
                   <span>Genellikle kaçta uyanırsın?</span>
                   <input
                     required
@@ -498,7 +498,7 @@ export function Onboarding({
             {error && (
               <p
                 role="alert"
-                className="flex items-center gap-2 text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-xl px-3.5 py-2.5"
+                className="flex items-start gap-2 text-sm text-destructive"
               >
                 <AlertCircle className="size-4 shrink-0" />
                 <span>{error}</span>
@@ -509,14 +509,14 @@ export function Onboarding({
               <button
                 type="button"
                 onClick={back}
-                className={`${glass.btnSecondary} px-4 py-2 inline-flex items-center gap-1.5`}
+                className={`${glass.btnSecondary} px-5 py-3 inline-flex items-center gap-1.5`}
               >
                 <ArrowLeft className="size-3.5" />
                 <span>{step === 'name' ? 'Girişe dön' : 'Geri'}</span>
               </button>
               <button
                 type="submit"
-                className={`${glass.btnPrimary} px-5 py-2 inline-flex items-center gap-1.5`}
+                className={`${glass.btnPrimary} px-7 py-3 inline-flex items-center gap-1.5`}
               >
                 <span>Devam et</span>
                 <ArrowRight className="size-3.5" />
