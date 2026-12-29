@@ -3,6 +3,7 @@ import {
   type Day, type Profile, type WeeklyReview,
 } from './planner';
 import { addDays, mondayOf } from './hijri';
+import { hasProgress, taskShare } from './prayers';
 
 export type AdaptedPlan = { profile: Profile; days: Day[]; review?: WeeklyReview };
 
@@ -19,14 +20,16 @@ function reviewWeek(profile: Profile, days: Day[], today: string): WeeklyReview 
   const totalTasks = taskGroups.reduce((total, tasks) => total + tasks.length, 0);
   const completedTasks = taskGroups.reduce((total, tasks) => total + tasks.filter(task => task.done).length, 0);
   const scheduledDays = taskGroups.filter(tasks => tasks.length > 0).length;
-  const activeDays = taskGroups.filter(tasks => tasks.some(task => task.done)).length;
-  const completionRate = totalTasks ? completedTasks / totalTasks : 0;
+  const activeDays = taskGroups.filter(tasks => tasks.some(hasProgress)).length;
+  // Beş vaktin işaretlenen kısmı da emeğe sayılır.
+  const completionRate = totalTasks
+    ? taskGroups.flat().reduce((total, task) => total + taskShare(task), 0) / totalTasks : 0;
   const consistencyRate = scheduledDays ? activeDays / scheduledDays : 0;
   const score = completionRate * 0.7 + consistencyRate * 0.3;
 
   const firstDay = days.reduce((first, day) => day.date < first ? day.date : first, today);
   const lastDone = days.reduce((latest, day) =>
-    day.date > latest && day.tasks.some(task => task.done) ? day.date : latest, '');
+    day.date > latest && day.tasks.some(hasProgress) ? day.date : latest, '');
   const away = firstDay <= addDays(today, -AWAY_DAYS) && lastDone < addDays(today, -AWAY_DAYS);
   const alreadyRestarted = last?.action === 'restart' && last.weekStart > lastDone;
   const restart = away && !alreadyRestarted;
@@ -57,7 +60,7 @@ export function weeklyAdaptation(profile: Profile, days: Day[], today: string): 
   const lastDay = days.reduce((latest, day) => day.date > latest ? day.date : latest, days[0].date);
   if (!review && !outdated && lastDay >= addDays(today, MIN_DAYS_AHEAD)) return null;
 
-  const completedToday = days.some(day => day.date === today && day.tasks.some(task => task.done));
+  const completedToday = days.some(day => day.date === today && day.tasks.some(hasProgress));
   const regenerateFrom = completedToday ? addDays(today, 1) : today;
   const rampStart = profile.rampStart ?? days[0].date;
   // Artış haftaya bağlıdır: iyi hafta bir adım öne alır, zor hafta bekletir, uzun ara baştan başlatır.

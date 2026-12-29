@@ -7,6 +7,7 @@ import type { Profile } from '@/lib/planner';
 import { gecisProps, glass } from '@/lib/glass';
 import { Sky } from './sky';
 import { TimeBlocks } from './time-blocks';
+import { ConsentFields, type ConsentAnswers } from './consent';
 
 type DetailFields = Pick<
   Profile,
@@ -29,6 +30,7 @@ type Details = DetailFields & {
 type Step =
   | 'name'
   | 'account'
+  | 'privacy'
   | 'gender'
   | 'life'
   | 'academic'
@@ -41,6 +43,7 @@ type Step =
 const titles: Record<Step, string> = {
   name: 'Sana nasıl hitap edelim?',
   account: 'Hesap bilgilerin',
+  privacy: 'Verilerin ve iznin',
   gender: 'Seni doğru yönlendirelim',
   life: 'Hayat düzenin nasıl?',
   academic: 'Akademik takvimin',
@@ -51,7 +54,7 @@ const titles: Record<Step, string> = {
   program: 'Hedeflerin',
 };
 
-export type Registration = { email: string; password: string };
+export type Registration = { email: string; password: string; ai: boolean };
 export const pendingKey = (id: string) => 'siyer-registration-' + id;
 
 function lifeChoice(details: Details) {
@@ -69,7 +72,8 @@ export function Onboarding({
 }) {
   const [step, setStep] = useState<Step>('name');
   const [details, setDetails] = useState<Details>({});
-  const [credentials, setCredentials] = useState<Registration>({ email: '', password: '' });
+  const [credentials, setCredentials] = useState<Omit<Registration, 'ai'>>({ email: '', password: '' });
+  const [answers, setAnswers] = useState<ConsentAnswers>({ notice: false, special: false, ai: false });
   const [classes, setClasses] = useState<NonNullable<Profile['classes']>>([]);
   const [workHours, setWorkHours] = useState<NonNullable<Profile['workHours']>>([]);
   const [examDates, setExamDates] = useState<string[]>([]);
@@ -80,7 +84,7 @@ export function Onboarding({
   const university = student && details.education === 'universite';
   const highSchool = student && details.education === 'lise';
 
-  const steps: Step[] = ['name', 'account', 'gender', 'life'];
+  const steps: Step[] = ['name', 'account', 'privacy', 'gender', 'life'];
   if (university) steps.push('academic');
   if (highSchool) steps.push('exams');
   if (student) steps.push('classes');
@@ -134,6 +138,9 @@ export function Onboarding({
         setCredentials({ email, password });
         break;
       }
+      case 'privacy':
+        if (!answers.notice || !answers.special) return setError('Hesap açmak için ilk iki kutuyu işaretlemen gerekiyor.');
+        break;
       case 'gender':
         if (!details.gender) return setError('Devam etmek için seçim yap.');
         break;
@@ -220,7 +227,7 @@ export function Onboarding({
       </Sky>
 
       {step === 'program' ? (
-        children(finalDetails, credentials, back)
+        children(finalDetails, { ...credentials, ai: answers.ai }, back)
       ) : (
         <AnimatePresence mode="wait">
           <motion.form
@@ -271,6 +278,8 @@ export function Onboarding({
                 </label>
               </div>
             )}
+
+            {step === 'privacy' && <ConsentFields value={answers} onChange={setAnswers} />}
 
             {step === 'gender' && (
               <label className="block space-y-1 text-sm text-muted-foreground">

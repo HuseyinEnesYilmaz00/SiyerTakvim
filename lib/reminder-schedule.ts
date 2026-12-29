@@ -28,23 +28,33 @@ function slotOn(localDay: number, hours: number, minutes: number, timezone: stri
   return guess;
 }
 
+/** Haftalık özet pazar akşamı gelir. Hatırlatması daha erken olanlara o gün bir kez de bu saatte gönderilir. */
+const eveningStart = 17;
+const weeklyHour = 20;
+
 function slotsAround(reminderTime: string, timezone: string, now: Date) {
   const zone = validTimezone(timezone);
   const [hours, minutes] = reminderTime.split(':').map(Number);
   const local = new Date(wallClock(now, zone));
   const today = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
-  return [-1, 0, 1, 2].map(offset => slotOn(today + offset * 86_400_000, hours, minutes, zone));
+  return [-1, 0, 1, 2].flatMap(offset => {
+    const day = today + offset * 86_400_000;
+    const sunday = new Date(day).getUTCDay() === 0;
+    const daily = { at: slotOn(day, hours, minutes, zone), hour: hours, weekly: sunday && hours >= eveningStart };
+    return sunday && !daily.weekly
+      ? [daily, { at: slotOn(day, weeklyHour, 0, zone), hour: weeklyHour, weekly: true }] : [daily];
+  });
 }
 
 /** Hatırlatma saatinin şu andan sonraki ilk karşılığı. */
 export function nextReminderAt(reminderTime: string, timezone: string, now: Date): Date {
-  return new Date(slotsAround(reminderTime, timezone, now).find(slot => slot > now.getTime())!);
+  return new Date(slotsAround(reminderTime, timezone, now).find(slot => slot.at > now.getTime())!.at);
 }
 
-/** Bugünkü (veya gece yarısını yeni geçen) hatırlatma hâlâ anlamlı mı? */
-export function isStillTimely(reminderTime: string, timezone: string, now: Date): boolean {
-  const last = slotsAround(reminderTime, timezone, now).filter(slot => slot <= now.getTime()).pop()!;
-  return now.getTime() - last < lateLimitMs;
+/** Şu an gönderilmesi gereken hatırlatma; vakti çoktan geçtiyse null. */
+export function currentSlot(reminderTime: string, timezone: string, now: Date) {
+  const last = slotsAround(reminderTime, timezone, now).filter(slot => slot.at <= now.getTime()).pop()!;
+  return now.getTime() - last.at < lateLimitMs ? last : null;
 }
 
 export function localDate(at: Date, timezone: string, addDays = 0): string {

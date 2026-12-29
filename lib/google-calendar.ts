@@ -82,10 +82,12 @@ export const exchangeCode = (request: Request, code: string) =>
 export const accessToken = async (storedToken: string) =>
   (await tokenRequest({ grant_type: 'refresh_token', refresh_token: decrypt(storedToken) })).access_token;
 
+/** Google'daki izni geri verir. 400, iznin zaten geçersiz olduğu anlamına gelir. */
 export async function revoke(storedToken: string) {
-  await fetch('https://oauth2.googleapis.com/revoke', {
+  const response = await fetch('https://oauth2.googleapis.com/revoke', {
     method: 'POST', body: new URLSearchParams({ token: decrypt(storedToken) }), signal: AbortSignal.timeout(10_000),
   });
+  return response.ok || response.status === 400;
 }
 
 export async function calendarGet<T>(token: string, path: string, query: Record<string, string> = {}): Promise<T> {

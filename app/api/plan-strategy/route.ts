@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { activityCatalog, type ActivityTarget, type Goal, type TargetUnit } from '@/lib/activity-catalog';
+import { consentState, readConsents } from '@/lib/consent';
 import { buildPlanningInput } from '@/lib/planning-input';
 import { buildRuleStrategy, normalizeAiStrategy, planStrategyJsonSchema } from '@/lib/plan-strategy';
 import type { Profile, TimeBlock } from '@/lib/planner';
@@ -44,6 +45,9 @@ function blocks(value: unknown): TimeBlock[] | undefined {
   return parsed;
 }
 
+const dateText = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+const timeText = (value: unknown) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : undefined;
+
 function safeProfile(value: unknown): Profile | null {
   if (!value || typeof value !== 'object') return null;
   const raw = value as Record<string, unknown>;
@@ -75,16 +79,16 @@ function safeProfile(value: unknown): Profile | null {
   }
   return {
     role: raw.role as Profile['role'], period: raw.period as Profile['period'], goals, targets, habits,
-    minutes: 30, busyMinutes: 30, busyDays: Array.isArray(raw.busyDays) ? raw.busyDays.filter(Number.isInteger) as number[] : [],
+    minutes: 30, busyMinutes: 30, busyDays: Array.isArray(raw.busyDays) ? [0, 1, 2, 3, 4, 5, 6].filter(day => (raw.busyDays as unknown[]).includes(day)) : [],
     exam: Boolean(raw.exam), classes, workHours, commitments,
     education: raw.education === 'universite' || raw.education === 'lise' || raw.education === 'diger' ? raw.education : undefined,
     workPattern: raw.workPattern === 'duzenli' || raw.workPattern === 'vardiyali' || raw.workPattern === 'degisken' ? raw.workPattern : undefined,
-    finalsStart: typeof raw.finalsStart === 'string' ? raw.finalsStart : undefined,
-    finalsEnd: typeof raw.finalsEnd === 'string' ? raw.finalsEnd : undefined,
-    termEnd: typeof raw.termEnd === 'string' ? raw.termEnd : undefined,
-    examDates: Array.isArray(raw.examDates) ? raw.examDates.filter(date => typeof date === 'string').slice(0, 30) as string[] : [],
-    sleepTime: typeof raw.sleepTime === 'string' ? raw.sleepTime : undefined,
-    wakeTime: typeof raw.wakeTime === 'string' ? raw.wakeTime : undefined,
+    finalsStart: dateText(raw.finalsStart),
+    finalsEnd: dateText(raw.finalsEnd),
+    termEnd: dateText(raw.termEnd),
+    examDates: Array.isArray(raw.examDates) ? raw.examDates.flatMap(date => dateText(date) ?? []).slice(0, 30) : [],
+    sleepTime: timeText(raw.sleepTime),
+    wakeTime: timeText(raw.wakeTime),
     currentRoutine: raw.currentRoutine === 'yeni' || raw.currentRoutine === 'ara-sira' || raw.currentRoutine === 'duzenli' ? raw.currentRoutine : undefined,
     intention: raw.intention === 'basla' || raw.intention === 'devam' || raw.intention === 'gelistir' ? raw.intention : undefined,
   };
@@ -125,9 +129,21 @@ export async function POST(request: Request) {
   if (!profile) return Response.json({ error: 'Planlama verisi geçersiz.' }, { status: 400 });
   const input = buildPlanningInput(profile);
   const fallback = buildRuleStrategy(input);
+  // Gemini'ye yalnızca açık rızayla gidilir. Google'ın şartları 18 yaş altına izin vermediği için lise öğrencilerinde hiç kullanılmaz.
+  const consented = profile.education !== 'lise' && await readConsents(createClient(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } },
+  })).then(rows => consentState(rows).ai).catch(() => false);
+  if (!consented) return Response.json({ strategy: fallback, usedAi: false });
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
   if (!apiKey || !model) return Response.json({ strategy: fallback, usedAi: false });
+
+  // Hak, çağrıdan önce kullanıcının kendi oturumuyla düşülür. Sayaç okunamazsa da Gemini'ye gidilmez.
+  const slot = await createClient(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } },
+  }).rpc('claim_ai_plan_slot');
+  if (slot.error) console.error('ai plan limit failed', slot.error.message);
+  if (slot.data !== true) return Response.json({ strategy: fallback, usedAi: false, limited: slot.data === false });
 
   const selectedIds = input.activities.map((a) => a.id);
   const schema =

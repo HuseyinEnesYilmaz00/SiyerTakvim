@@ -27,7 +27,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || request.headers.has('rsc')) return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_VERSION).then(cache => cache.put('/', response.clone()));
+      // Yalnızca ana sayfa saklanır; yoksa /gizlilik çevrimdışıyken uygulamanın yerine açılır.
+      if (response.ok && url.pathname === '/') caches.open(CACHE_VERSION).then(cache => cache.put('/', response.clone()));
       return response;
     }).catch(async () => (await caches.match('/')) || caches.match('/offline.html')));
     return;

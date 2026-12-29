@@ -34,6 +34,12 @@ export function GoogleCalendarSettings({ link, onConnect, onDisconnect, onRetry 
             : 'Hesabını bağlarsan Google Takvim’indeki etkinlikler burada da görünür. Uygulama yalnızca okur, takviminde hiçbir şeyi değiştirmez.'}
         </p>
         {(link.state === 'off' || link.state === 'expired') && (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Etkinliklerinin adı, saati ve katılım durumun okunur; sunucuda saklanmaz, yapay zekâya gönderilmez.
+            Yalnızca hesap adresin ve şifrelenmiş bağlantı anahtarı saklanır. <a href="/gizlilik#google" className="text-primary underline underline-offset-4">Ayrıntılar</a>
+          </p>
+        )}
+        {(link.state === 'off' || link.state === 'expired') && (
           <button type="button" disabled={busy} onClick={() => void run(onConnect)} className={`${glass.btnPrimary} w-full sm:w-auto px-6 py-3`}>
             {busy ? 'Google açılıyor…' : 'Google Takvim’i bağla'}
           </button>

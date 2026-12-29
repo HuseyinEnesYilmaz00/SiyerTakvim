@@ -78,7 +78,7 @@ export function NotificationSettings() {
       </div>
       <div className="space-y-5">
         <p className="text-base leading-relaxed text-muted-foreground">
-          Seçtiğin saatte kısa bir bildirim gönderir. Uygulamayı günlerce açmasan da, yıl boyunca gelir.
+          Seçtiğin saatte kısa bir bildirim gönderir. Uygulamayı günlerce açmasan da, yıl boyunca gelir. Pazar akşamları haftanın güzel yanlarını anlatır.
         </p>
         {!problem ? <>
           <label className="flex items-center gap-3">
