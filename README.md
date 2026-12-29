@@ -19,7 +19,7 @@ Yayın, Cloudflare Workers Builds ile yapılır: `main` dalına giren her deği�
 | Git branch | `main` |
 | Build command | `npm run cf:build` |
 | Deploy command | `npm run cf:deploy` |
-| Build variables | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` |
+| Build variables | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
 
 `NEXT_PUBLIC_` değerleri derleme sırasında pakete gömülür, bu yüzden Worker'ın çalışma zamanı değişkenlerine değil Build variables bölümüne yazılır. Supabase değerleri eksikse `cf:build` yayından önce durur. `GEMINI_API_KEY` gibi sunucu değerleri Worker'ın Variables and Secrets bölümünde kalır; `keep_vars` bunların yayında silinmesini önler.
 
