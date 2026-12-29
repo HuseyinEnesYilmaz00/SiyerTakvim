@@ -5,7 +5,18 @@ import { Moon, Sun } from 'lucide-react';
 
 type ColorMode = 'light' | 'dark';
 
+/** Sınırlar layout.tsx içindeki ilk boyama betiğiyle aynı olmalı. */
+function skyFor(hour: number) {
+  return hour < 5 ? 'night' : hour < 8 ? 'dawn' : hour < 16 ? 'day' : hour < 19 ? 'dusk' : 'night';
+}
+
 export function ThemeChrome() {
+  useEffect(() => {
+    const paint = () => { document.documentElement.dataset.sky = skyFor(new Date().getHours()); };
+    const timer = window.setInterval(paint, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return <div className="ramadan-ambience" aria-hidden="true">
     <span className="hanging-lantern lantern-left"><i className="lantern-cord" /><i className="lantern-cap" /><i className="lantern-lamp" /><i className="lantern-base" /></span>
     <span className="hanging-lantern lantern-center"><i className="lantern-cord" /><i className="lantern-cap" /><i className="lantern-lamp" /><i className="lantern-base" /></span>

@@ -40,7 +40,6 @@
   --tema-accent: #2c6085;
   --tema-accent-hover: #234f6e;
   --tema-accent-rgb: 44, 96, 133;
-  --sky: #cfe2f0;
   --moon: #ecb64c;
   --gold-text: #8a5a0c;
   --lantern-metal: #7894a6;
@@ -70,7 +69,6 @@
   --tema-accent: #8fbcd9;
   --tema-accent-hover: #a5cae2;
   --tema-accent-rgb: 143, 188, 217;
-  --sky: #1d3a50;
   --moon: #f4d084;
   --gold-text: #f0c56f;
   --lantern-metal: #7595aa;
@@ -99,7 +97,6 @@
   --tema-accent: #a14e39;
   --tema-accent-hover: #87402e;
   --tema-accent-rgb: 161, 78, 57;
-  --sky: #f6dccf;
   --lantern-metal: #a36755;
   --lantern-glass: #efb26f;
   --dock-muted: #7b5d53;
@@ -124,7 +121,6 @@
   --tema-accent: #e5a48d;
   --tema-accent-hover: #edb8a5;
   --tema-accent-rgb: 229, 164, 141;
-  --sky: #4b2c23;
   --lantern-metal: #b77760;
   --lantern-glass: #ffc178;
   --dock-bg: rgba(44, 31, 27, 0.88);
@@ -142,16 +138,16 @@
   }
 }
 
-body{min-height:100svh;overflow-x:hidden}.app-content{position:relative;z-index:2;min-height:100svh;background:transparent}.ramadan-ambience{position:fixed;z-index:1;inset:0;pointer-events:none;overflow:hidden;color:var(--primary);opacity:.48}.hanging-lantern{position:absolute;top:-8px;width:44px;height:180px;transform-origin:top center;animation:lantern-sway 7s ease-in-out infinite alternate}.lantern-left{left:7%;animation-duration:7.5s}.lantern-center{left:48%;top:-45px;transform:scale(.72);animation-delay:-2.4s}.lantern-right{right:9%;transform:scale(.88);animation-duration:6.2s;animation-delay:-4s}.lantern-cord{position:absolute;left:21px;top:0;width:2px;height:92px;background:var(--lantern-metal)}.lantern-cap{position:absolute;left:10px;top:86px;width:24px;height:8px;border-radius:5px 5px 2px 2px;background:var(--lantern-metal)}.lantern-lamp{position:absolute;left:8px;top:94px;width:28px;height:42px;border:4px solid var(--lantern-metal);border-radius:7px 7px 11px 11px;background:var(--lantern-glass);box-shadow:0 0 0 transparent}.lantern-base{position:absolute;left:12px;top:136px;width:20px;height:6px;border-radius:2px 2px 5px 5px;background:var(--lantern-metal)}[data-color-mode="dark"] .ramadan-ambience{opacity:.82}[data-color-mode="dark"] .lantern-lamp{box-shadow:0 0 18px 7px var(--lantern-glow)}@keyframes lantern-sway{from{rotate:-1.8deg}to{rotate:1.8deg}}
+body{min-height:100svh;overflow-x:clip}.app-content{position:relative;z-index:2;min-height:100svh;background:transparent}.ramadan-ambience{position:fixed;z-index:1;inset:0;pointer-events:none;overflow:hidden;color:var(--primary);opacity:.48}.hanging-lantern{position:absolute;top:-8px;width:44px;height:180px;transform-origin:top center;animation:lantern-sway 7s ease-in-out infinite alternate}.lantern-left{left:7%;animation-duration:7.5s}.lantern-center{left:48%;top:-45px;transform:scale(.72);animation-delay:-2.4s}.lantern-right{right:9%;transform:scale(.88);animation-duration:6.2s;animation-delay:-4s}.lantern-cord{position:absolute;left:21px;top:0;width:2px;height:92px;background:var(--lantern-metal)}.lantern-cap{position:absolute;left:10px;top:86px;width:24px;height:8px;border-radius:5px 5px 2px 2px;background:var(--lantern-metal)}.lantern-lamp{position:absolute;left:8px;top:94px;width:28px;height:42px;border:4px solid var(--lantern-metal);border-radius:7px 7px 11px 11px;background:var(--lantern-glass);box-shadow:0 0 0 transparent}.lantern-base{position:absolute;left:12px;top:136px;width:20px;height:6px;border-radius:2px 2px 5px 5px;background:var(--lantern-metal)}[data-color-mode="dark"] .ramadan-ambience{opacity:.82}[data-color-mode="dark"] .lantern-lamp{box-shadow:0 0 18px 7px var(--lantern-glow)}@keyframes lantern-sway{from{rotate:-1.8deg}to{rotate:1.8deg}}
 [data-ramadan-overlay="ready"] .hanging-lantern{opacity:0;transition:opacity .35s ease}
 
-.brand-video{position:relative;display:grid;place-items:center;overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+.brand-video{position:relative;display:grid;place-items:center;overflow:hidden;mix-blend-mode:screen;clip-path:inset(5%)}
 .brand-video video,.brand-video img{width:100%;height:100%;object-fit:contain}
 .brand-video img{display:none;color:#263f51;padding:9%}
 .brand-video-login{width:min(330px,82vw);aspect-ratio:859/487}
 .brand-video-loading{width:min(280px,76vw);aspect-ratio:859/487}
-[data-color-mode="dark"] .brand-video video{filter:invert(1) contrast(1.06) brightness(1.14)}
-[data-color-mode="dark"] .brand-video img{color:#f4f7f9;filter:invert(1)}
+.brand-video video{filter:invert(1) contrast(1.5)}
+.brand-video img{filter:invert(1)}
 .ramadan-moon-mark{display:block;mask:url('/ramadan.svg') center/contain no-repeat;-webkit-mask:url('/ramadan.svg') center/contain no-repeat;filter:drop-shadow(0 0 5px rgba(255,255,255,.45));transition:background-color .5s ease,filter .5s ease}
 [data-color-mode="dark"] .ramadan-moon-mark{filter:drop-shadow(0 0 7px currentColor) brightness(1.15)}
 @media(prefers-reduced-motion:reduce){.brand-video video{display:none}.brand-video img{display:block}}
@@ -184,13 +180,9 @@ body{min-height:100svh;overflow-x:hidden}.app-content{position:relative;z-index:
   padding-bottom: 6.5rem;
 }
 
-/* Üstteki kandillere yer bırakan sayfa başlığı. */
-.page-top { padding-top: 4.5rem; }
-@media (min-width: 640px) { .page-top { padding-top: 6.5rem; } }
-
 /* Kandiller sayfayla birlikte kayar, yazının arkasında kalmaz. */
 #ramadan-overlay-root[data-position="top"],
-.ramadan-ambience { position: absolute !important; }
+.ramadan-ambience { position: absolute !important; z-index: 3 !important; }
 
 /* Rozetler: kazanılan dolu, bekleyen yalnızca kesik çizgi. */
 .badge-disc {
@@ -213,15 +205,46 @@ body{min-height:100svh;overflow-x:hidden}.app-content{position:relative;z-index:
 .badge-streak { --tone: #e2703a; }
 .badge-note { --tone: #7d6ad6; }
 
-/* Gökyüzü: kutu yerine sayfanın üstünden zemine karışan tek bir ışık. */
-.app-sky {
-  position: absolute;
-  z-index: 0;
-  inset: 0 0 auto;
-  height: 520px;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--sky), transparent);
+/* Gökyüzü: her sayfa ufuktaki silüetin altından başlar. Renkler günün saatinden gelir. */
+:root { --sky-1: #070d24; --sky-2: #14235a; --sky-3: #35478c; --star: 1; }
+[data-sky="dawn"] { --sky-1: #17255c; --sky-2: #55478a; --sky-3: #d9868a; --star: .45; }
+[data-sky="day"] { --sky-1: #0b3f70; --sky-2: #1c6699; --sky-3: #5aa5cf; --star: 0; }
+[data-sky="dusk"] { --sky-1: #1b1f54; --sky-2: #75386a; --sky-3: #e88f57; --star: .5; }
+
+.sky {
+  --foreground: #fff;
+  --muted-foreground: rgba(255, 255, 255, .86);
+  --primary: #f6cf7a;
+  --primary-foreground: #1b1a2e;
+  --secondary-foreground: #fff;
+  --gold-text: #fbe0a3;
+  --input: rgba(255, 255, 255, .5);
+  --ring: #fff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-inline: calc(50% - 50vw);
+  color: #fff;
+  background: linear-gradient(to bottom, var(--sky-1), var(--sky-2) 66%, var(--sky-3));
 }
+.journey .sky { margin-top: -1.25rem; }
+[data-color-mode="dark"] .sky::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(5, 9, 18, .3); }
+.sky-content { position: relative; max-width: 56rem; margin-inline: auto; padding: 5.5rem 1.25rem 8.25rem; }
+@media (min-width: 640px) { .sky-content { padding: 7rem 1.5rem 11rem; } }
+.sky-line { position: absolute; z-index: -1; inset: auto 0 -1px; width: 100%; height: 124px; fill: var(--background); }
+@media (min-width: 640px) { .sky-line { height: 160px; } }
+.sky-lattice {
+  position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; opacity: .1;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0, #000, transparent 75%);
+  mask-image: radial-gradient(120% 90% at 50% 0, #000, transparent 75%);
+}
+.sky-stars { position: absolute; z-index: -1; inset: 0; opacity: var(--star); }
+.sky-stars i { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: twinkle 5s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .35; } }
+.moon { filter: drop-shadow(0 0 22px rgba(255, 226, 160, .45)); overflow: visible; }
+.moon-ring { transition: stroke-dasharray .7s cubic-bezier(.32, .72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .sky-stars i { animation: none; } .moon-ring { transition: none; } }
+.sky-splash { min-height: 100svh; display: grid; place-items: center; }
 
 /* Çerçevesiz form alanı: yalnızca yazı çizgisi. */
 .field-line {

@@ -55,6 +55,7 @@ import { PlanEditor } from './components/plan-editor';
 import { AppTour } from './components/app-tour';
 import { NotificationPermissionPrompt } from './components/notification-permission-prompt';
 import { BrandVideo, LoadingVideo } from './components/loading-video';
+import { Sky } from './components/sky';
 import { Dock, Profile, type Section } from './components/sections';
 
 const defaults: PlanProfile = {
@@ -99,10 +100,12 @@ async function withPlanStrategy(profile: PlanProfile): Promise<PlanProfile> {
 
 function Hero({ title, detail }: { title: string; detail: string }) {
   return (
-    <header className="page-top mb-10">
-      <h1 className="text-[2.5rem] sm:text-6xl font-semibold leading-[1.08] tracking-tight text-foreground">{title}</h1>
-      <p className="mt-3 text-base leading-relaxed text-muted-foreground max-w-xl">{detail}</p>
-    </header>
+    <div className="mb-10">
+      <Sky>
+        <h1 className="text-5xl sm:text-7xl font-semibold leading-[1.04] tracking-tight text-foreground">{title}</h1>
+        <p className="mt-4 text-base sm:text-lg leading-relaxed text-muted-foreground max-w-xl">{detail}</p>
+      </Sky>
+    </div>
   );
 }
 
@@ -728,7 +731,7 @@ function Account() {
 
   if (mode === 'signup') {
     return (
-      <div className="min-h-svh bg-transparent px-5 pt-20 pb-8">
+      <div className="min-h-svh bg-transparent px-5 pb-12">
         <Onboarding
           onExit={() => {
             setMode('login');
@@ -769,7 +772,7 @@ function Account() {
   if (mode === 'verify') {
     return (
       <main className="min-h-svh bg-transparent flex items-center justify-center px-4 py-12">
-        <div className={"w-full max-w-sm text-center space-y-6"}>
+        <div className="w-full max-w-sm text-center space-y-6">
           <div className="text-primary flex justify-center">
             <MailCheck className="size-12" strokeWidth={1.25} />
           </div>
@@ -800,19 +803,15 @@ function Account() {
   }
 
   return (
-    <main className="min-h-svh bg-transparent flex flex-col items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center gap-3 mb-7 text-center">
-          <BrandVideo className="brand-video-login" />
-          <div>
-            
-            <p className="text-base text-muted-foreground mt-1">
-              Üç Aylar için kişisel manevi gelişim planın.
-            </p>
-          </div>
-        </div>
-
-        <form className={"space-y-6"} onSubmit={submit}>
+    <main className="min-h-svh bg-transparent px-5 pb-16">
+      <Sky className="flex flex-col items-center text-center !pt-24 sm:!pt-28">
+        <BrandVideo className="brand-video-login" />
+        <p className="text-base text-muted-foreground">
+          Üç Aylar için kişisel manevi gelişim planın.
+        </p>
+      </Sky>
+      <div className="w-full max-w-sm mx-auto pt-6">
+        <form className="space-y-6" onSubmit={submit}>
           <h2 className="text-2xl font-semibold tracking-tight text-foreground">
             {mode === 'reset' ? 'Şifreni yenile' : 'Hesabına giriş yap'}
           </h2>
@@ -1134,7 +1133,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
         {error && (
           <p
             role="alert"
-            className="page-top flex items-start gap-2 text-sm text-destructive"
+            className="fixed top-4 inset-x-4 z-[70] mx-auto max-w-md flex items-start gap-2 rounded-2xl bg-card p-4 text-sm text-destructive shadow-2xl"
           >
             <AlertCircle className="size-4 shrink-0" />
             <span>{error}</span>
@@ -1145,7 +1144,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
           <motion.div key={journey === undefined ? 'loading' : planning ? 'planning' : view} {...gecisProps}>
             {journey === undefined ? (
               error ? (
-                <section className={"py-24 text-center space-y-4 max-w-md mx-auto"}>
+                <section className="py-24 text-center space-y-4 max-w-md mx-auto">
                   <p className="text-sm text-muted-foreground">Plan okunamadı.</p>
                   <button
                     type="button"
@@ -1403,7 +1402,7 @@ export default function Home() {
     return (
       <main className="min-h-svh bg-transparent flex items-center justify-center px-4 py-12">
         <form
-          className={"w-full max-w-sm space-y-6"}
+          className="w-full max-w-sm space-y-6"
           onSubmit={async (event) => {
             event.preventDefault();
             const password = String(new FormData(event.currentTarget).get('password'));

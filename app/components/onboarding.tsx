@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, ArrowLeft, ArrowRight, Plus, Trash2 } from 'lucide-react';
 import type { Profile } from '@/lib/planner';
 import { gecisProps, glass } from '@/lib/glass';
+import { Sky } from './sky';
 import { TimeBlocks } from './time-blocks';
 
 type DetailFields = Pick<
@@ -196,7 +197,7 @@ export function Onboarding({
 
   return (
     <section className="max-w-xl mx-auto space-y-10">
-      <div className="space-y-4">
+      <Sky className="!max-w-[39rem] space-y-4">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span className="font-medium text-foreground">
             Siyer Takvim · Hesap oluştur
@@ -205,7 +206,7 @@ export function Onboarding({
             Adım {index + 1} / {steps.length}
           </span>
         </div>
-        <div className="h-1 w-full rounded-full bg-primary/15 overflow-hidden">
+        <div className="h-1 w-full rounded-full bg-white/25 overflow-hidden">
           <motion.div
             className="h-full bg-primary rounded-full"
             initial={false}
@@ -216,7 +217,7 @@ export function Onboarding({
         <h1 className="text-4xl sm:text-5xl font-semibold leading-[1.1] tracking-tight text-foreground pt-5">
           {titles[step]}
         </h1>
-      </div>
+      </Sky>
 
       {step === 'program' ? (
         children(finalDetails, credentials, back)

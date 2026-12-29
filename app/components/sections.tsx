@@ -26,6 +26,8 @@ import { supabase } from '@/lib/supabase';
 import { glass } from '@/lib/glass';
 import { NotificationSettings } from './notification-settings';
 import { ThemeToggle } from './theme-chrome';
+import { JourneyMap } from './journey-map';
+import { Sky } from './sky';
 
 export const tabs = [
   { id: 'calendar', title: 'Takvim', icon: Calendar },
@@ -153,7 +155,7 @@ export function Profile({
 
   return (
     <section className="max-w-2xl mx-auto space-y-14">
-      <header className="page-top">
+      <Sky className="!max-w-[45rem]">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">Yolculuğum</p>
@@ -189,7 +191,9 @@ export function Profile({
             </div>
           ))}
         </dl>
-      </header>
+      </Sky>
+
+      <JourneyMap days={days} />
 
       <div className={glass.card}>
         <h2 className={`${glass.title} mb-2`}>Plan ve görünüm</h2>

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, CalendarPlus, Download, Plus, Save, Trash2 } from 'lucide-react';
 import { addDays, dayDate, hijriLabel, taskTitle, type Day, type Task } from '@/lib/planner';
 import { glass } from '@/lib/glass';
+import { Sky } from './sky';
 
 const periodLabels = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', gun_boyu: 'Gün boyu' } as const;
 
@@ -86,7 +87,7 @@ export function PlanEditor({
   }
 
   return <section className="max-w-6xl mx-auto space-y-10">
-    <header className="page-top space-y-7">
+    <Sky className="space-y-7">
       <div>
         <p className="text-sm text-muted-foreground">İki haftalık takvim</p>
         <h1 className="mt-1 text-4xl sm:text-5xl font-semibold leading-[1.08] tracking-tight text-foreground">Planını istediğin gibi düzenle</h1>
@@ -103,7 +104,7 @@ export function PlanEditor({
           <Save className="size-3.5" /> Değişiklikleri kaydet
         </button>
       </div>
-    </header>
+    </Sky>
 
     <div className="text-sm leading-relaxed text-muted-foreground flex items-start gap-2.5 max-w-2xl">
       <CalendarPlus className="size-4 text-primary shrink-0" />

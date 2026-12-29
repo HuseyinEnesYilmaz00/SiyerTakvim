@@ -32,8 +32,7 @@ const packageUrl = 'https://cdn.jsdelivr.net/npm/ramadan-overlay@0.8.0/dist/rama
 
 function preferredTheme() {
   const warm = document.documentElement.dataset.palette === 'warm';
-  const dark = document.documentElement.dataset.colorMode === 'dark';
-  if (warm) return dark ? 'desert-dusk' : 'rose-sahara';
+  if (warm) return 'desert-dusk';
   return 'midnight';
 }
 

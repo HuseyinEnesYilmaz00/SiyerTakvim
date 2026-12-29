@@ -16,15 +16,15 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Siyer Takvim', statusBarStyle: 'default' },
 };
 export const viewport: Viewport = { themeColor: [
-  { media: '(prefers-color-scheme: light)', color: '#cfe2f0' },
-  { media: '(prefers-color-scheme: dark)', color: '#1d3a50' },
+  { media: '(prefers-color-scheme: light)', color: '#14235a' },
+  { media: '(prefers-color-scheme: dark)', color: '#070d24' },
 ] };
 
-const themeBoot = `(function(){try{var s=localStorage.getItem('siyer-color-mode');var d=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.colorMode=d;document.documentElement.style.colorScheme=d}catch(e){}})()`;
+const themeBoot = `(function(){try{var s=localStorage.getItem('siyer-color-mode');var d=s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.colorMode=d;document.documentElement.style.colorScheme=d}catch(e){}var h=new Date().getHours();document.documentElement.dataset.sky=h<5?'night':h<8?'dawn':h<16?'day':h<19?'dusk':'night'})()`;
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="tr" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: themeBoot }} /></head><body suppressHydrationWarning>
-      <div className="app-sky" aria-hidden="true" /><ThemeChrome /><RamadanEffects /><div className="app-content">{children}</div><PwaInstall />
+      <ThemeChrome /><RamadanEffects /><div className="app-content">{children}</div><PwaInstall />
       <Toaster richColors position="top-center" />
       {process.env.NODE_ENV === 'development' && (
         <Script src="/_vibedit/overlay.js" strategy="beforeInteractive" />

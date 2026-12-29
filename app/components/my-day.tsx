@@ -31,6 +31,8 @@ import {
 import type { BadgeDefinition } from '@/lib/badges';
 import { glass } from '@/lib/glass';
 import { Moon as MoonPhase } from './moon';
+import { Sky } from './sky';
+import { arabicMonths } from '@/lib/arabic-months';
 
 export function MyDay({
   today,
@@ -123,52 +125,45 @@ export function MyDay({
   };
 
   return (
-    <section className="max-w-2xl mx-auto space-y-14 relative">
+    <section className="max-w-2xl mx-auto space-y-12 relative">
       {/* Gün başlığı: tarih ve o gecenin ayı */}
-      <header className="page-top">
-        <div className="flex items-center justify-between gap-5">
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">
-              {day
-                ? dayDate(day.date).toLocaleDateString('tr-TR', {
-                    day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul',
-                  })
-                : 'Üç Aylar'}
-            </p>
-            <h1 className="mt-1 text-[2.5rem] sm:text-6xl font-semibold leading-[1.05] tracking-tight text-foreground">
-              {hijri ? hijri.slice(0, -1).join(' ') : 'Günüm'}
-            </h1>
-            {hijri && <p className="mt-1.5 text-sm text-muted-foreground">Hicri {hijri.at(-1)}</p>}
-          </div>
-          {hijri && <MoonPhase day={Number(hijri[0])} className="size-24 sm:size-32 shrink-0" />}
-        </div>
-
-        {tasks.length > 0 && (
-          <div className="mt-7">
-            <div className="h-1 rounded-full bg-primary/15 overflow-hidden" aria-hidden="true">
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500"
-                style={{ width: `${(doneCount / tasks.length) * 100}%` }}
-              />
-            </div>
-            <p className="mt-2.5 flex justify-between gap-3 text-sm text-muted-foreground">
-              <span>{tasks.length} görev, {doneCount} tamamlandı</span>
-              {day?.startTime && <span>Başlangıç: {day.startTime}</span>}
-            </p>
-          </div>
+      <Sky className="flex flex-col items-center text-center">
+        <p className="text-base text-muted-foreground">
+          {day
+            ? dayDate(day.date).toLocaleDateString('tr-TR', {
+                day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul',
+              })
+            : 'Üç Aylar'}
+        </p>
+        {hijri && (
+          <MoonPhase
+            day={Number(hijri[0])}
+            progress={tasks.length ? doneCount / tasks.length : undefined}
+            className="size-40 sm:size-48 mt-4"
+          />
         )}
-
-        {weeklyNotice && (
-          <p role="status" className="mt-5 flex items-start gap-2.5 text-sm leading-relaxed text-foreground">
-            <Sparkles className="size-4 mt-0.5 text-[var(--gold-text)] shrink-0" />
-            <span>{weeklyNotice}</span>
+        <h1 className="mt-4 text-5xl sm:text-7xl font-semibold leading-none tracking-tight text-foreground">
+          {hijri ? hijri.slice(0, -1).join(' ') : 'Günüm'}
+        </h1>
+        {hijri && (
+          <p className="mt-3 text-lg text-[var(--gold-text)]">
+            {arabicMonths[hijri[1]] && <span lang="ar" dir="rtl">{arabicMonths[hijri[1]]}</span>} {hijri.at(-1)}
           </p>
         )}
-      </header>
+        {tasks.length > 0 && (
+          <p className="mt-3 text-base text-muted-foreground">
+            {doneCount === tasks.length ? 'Bugünün hepsi tamam' : `${tasks.length} görev, ${doneCount} tamamlandı`}
+          </p>
+        )}
+      </Sky>
+
 
       {/* Yapılacaklar: sabahtan akşama tek bir akış */}
       <article className={glass.card}>
-        <h2 className={`${glass.title} mb-5`}>{upcoming ? 'İlk günün planı' : 'Yapılacaklar'}</h2>
+        <div className="flex items-baseline justify-between gap-4 mb-6">
+          <h2 className={glass.title}>{upcoming ? 'İlk günün planı' : 'Yapılacaklar'}</h2>
+          {day?.startTime && <span className="text-sm text-muted-foreground">Başlangıç: {day.startTime}</span>}
+        </div>
 
         <div className="space-y-4">
           {future && (
@@ -257,6 +252,13 @@ export function MyDay({
           </div>
         </div>
       </article>
+
+      {weeklyNotice && (
+        <p role="status" className="flex items-start gap-3 text-base leading-relaxed text-foreground">
+          <Sparkles className="size-5 mt-0.5 text-[var(--gold-text)] shrink-0" />
+          <span>{weeklyNotice}</span>
+        </p>
+      )}
 
       {/* Günün İzi (Mühürlü Not) */}
       {day && !future && (

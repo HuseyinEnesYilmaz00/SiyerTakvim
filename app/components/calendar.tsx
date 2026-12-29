@@ -25,6 +25,8 @@ import {
 import { glass } from '@/lib/glass';
 import { specialDayFor } from '@/lib/special-days';
 import { Moon } from './moon';
+import { Sky } from './sky';
+import { arabicMonths } from '@/lib/arabic-months';
 import { ImsakiyeCard } from './imsakiye-card';
 
 const weekdays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -82,52 +84,49 @@ export function Calendar({
   const hijriDay = parseInt(calendarLabel(today), 10) || 1;
 
   return (
-    <section className="max-w-5xl mx-auto space-y-14" aria-label="Genel plan">
+    <section className="max-w-5xl mx-auto space-y-12" aria-label="Genel plan">
       {/* Ramazan yolculuğu */}
-      <header className="page-top">
-        {fastingToday ? <ImsakiyeCard date={today} /> : <div className="grid grid-cols-1 md:grid-cols-[1fr_1.2fr] gap-6 md:gap-12 items-center">
-          <div>
-            <p className="text-sm text-muted-foreground">Ramazan yolculuğu</p>
-            <h1 className="mt-1 text-[2.5rem] sm:text-6xl font-semibold leading-[1.05] tracking-tight text-foreground">
-              {daysLeft ? `${daysLeft} gün kaldı` : 'Ramazan geldi'}
-            </h1>
-            <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-              {completed} günü tamamladın. Her işaret, yolculuğunun bir parçası.
-            </p>
-          </div>
-
-          <div role="img" aria-label={`Ramazan yolculuğunun yüzde ${progress}'i tamamlandı`}>
-            <svg viewBox="0 0 400 128" className="w-full overflow-visible" fill="none" strokeLinecap="round">
-              <path d="M24 104Q200 -40 376 104" stroke="var(--input)" strokeWidth="1.5" strokeDasharray="1 7" />
+      <Sky>
+        {fastingToday ? <ImsakiyeCard date={today} /> : <div className="flex flex-col items-center text-center">
+          <div role="img" aria-label={`Ramazan yolculuğunun yüzde ${progress}'i tamamlandı`} className="w-full max-w-xl">
+            <svg viewBox="0 0 400 118" className="w-full overflow-visible" fill="none" strokeLinecap="round">
+              <path d="M24 104Q200 -40 376 104" stroke="#fff" strokeOpacity=".55" strokeWidth="1.5" strokeDasharray="1 7" />
               {t > 0 && (
                 <motion.path
                   d={travelled}
-                  stroke="var(--moon)"
+                  stroke="#f6cf7a"
                   strokeWidth="2.5"
                   initial={{ pathLength: 0 }}
                   animate={{ pathLength: 1 }}
                   transition={{ duration: 0.9, ease: [0.32, 0.72, 0, 1] }}
                 />
               )}
-              <circle cx="24" cy="104" r="4" fill={t > 0 ? 'var(--moon)' : 'var(--input)'} />
-              <circle cx="376" cy="104" r="4" fill={t >= 1 ? 'var(--moon)' : 'var(--input)'} />
-              <circle cx={moonX} cy={moonY} r="25" fill="var(--sky)" />
-              <svg x={moonX - 21} y={moonY - 21} width="42" height="42"><Moon day={hijriDay} /></svg>
+              <circle cx="24" cy="104" r="4" fill="#f6cf7a" />
+              <circle cx="376" cy="104" r="4" fill={t >= 1 ? '#f6cf7a' : '#fff'} />
+              <svg x={moonX - 25} y={moonY - 25} width="50" height="50" overflow="visible"><Moon day={hijriDay} /></svg>
             </svg>
             <div className="flex justify-between text-sm text-muted-foreground">
               <span>Üç Aylar</span>
               <span>Ramazan</span>
             </div>
           </div>
+          <p className="mt-1 sm:-mt-20 text-base text-muted-foreground">Ramazan yolculuğu</p>
+          <h1 className="mt-1 text-5xl sm:text-7xl font-semibold leading-none tracking-tight text-foreground">
+            {daysLeft ? `${daysLeft} gün kaldı` : 'Ramazan geldi'}
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-muted-foreground max-w-sm">
+            {completed} günü tamamladın. Her işaret, yolculuğunun bir parçası.
+          </p>
         </div>}
-      </header>
+      </Sky>
 
       {/* Takvim ve seçili gün */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] gap-14 items-start">
         <div className={glass.card} aria-label="Hicri takvim">
           <div className={glass.cardHead}>
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h2 className="text-3xl font-semibold tracking-tight text-foreground">
               {selected >= seasonEnd ? 'Şevval' : month.name} <span className="font-light text-muted-foreground">1448</span>
+              <span lang="ar" className="block mt-1 text-lg font-normal text-[var(--gold-text)]">{arabicMonths[selected >= seasonEnd ? 'Şevval' : month.name]}</span>
             </h2>
 
             <div className="flex items-center gap-1 -mr-2">
@@ -191,7 +190,7 @@ export function Calendar({
                         isSelected
                           ? 'bg-primary text-primary-foreground font-semibold'
                           : done
-                            ? 'bg-primary/14 text-primary font-medium group-hover:bg-primary/22'
+                            ? 'bg-[color-mix(in_srgb,var(--moon)_34%,transparent)] text-foreground font-medium'
                             : 'text-foreground group-hover:bg-primary/8'
                       } ${isToday && !isSelected ? 'ring-[1.5px] ring-primary font-semibold' : ''}`}
                     >
@@ -213,7 +212,7 @@ export function Calendar({
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-5 text-[13px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-primary/25" />
+                <span className="size-3 rounded-full bg-[color-mix(in_srgb,var(--moon)_60%,transparent)]" />
                 Tamamlandı
               </span>
               <span className="inline-flex items-center gap-1.5">
