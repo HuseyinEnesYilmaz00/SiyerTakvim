@@ -7,7 +7,9 @@
     "build": "next build --webpack",
     "check": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:build": "node scripts/check-build-env.mjs && opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "deploy": "npm run cf:build && npm run cf:deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.108.2",
