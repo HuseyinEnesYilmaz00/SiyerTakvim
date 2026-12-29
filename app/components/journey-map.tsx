@@ -1,4 +1,5 @@
 import { addDays, availableTasks, dateKey, dayDate, type Day } from '@/lib/planner';
+import { tasksShare } from '@/lib/prayers';
 import { glass } from '@/lib/glass';
 
 const weeks = 16;
@@ -13,7 +14,7 @@ export function JourneyMap({ days }: { days: Day[] }) {
     const date = addDays(start, index);
     const day = byDate.get(date);
     const tasks = day ? availableTasks(day) : [];
-    return { date, share: tasks.length ? tasks.filter((task) => task.done).length / tasks.length : 0 };
+    return { date, share: tasksShare(tasks) };
   });
   const active = cells.filter((cell) => cell.share > 0).length;
 

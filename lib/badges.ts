@@ -1,4 +1,5 @@
 import { availableTasks, dateKey, type Day } from './planner';
+import { hasProgress } from './prayers';
 import { journeyRuns } from './streak';
 
 export type BadgeCategory = 'task' | 'day' | 'streak' | 'reflection' | 'comeback';
@@ -58,7 +59,7 @@ export const badgeDefinitions: BadgeDefinition[] = [
 export function badgeStats(days: Day[], today = dateKey(new Date())): BadgeStats {
   const runs = journeyRuns(days, today);
   const completedTasks = days.flatMap(day => day.tasks).filter(task => task.done).length;
-  const activeDays = days.filter(day => day.tasks.some(task => task.done)).length;
+  const activeDays = days.filter(day => day.tasks.some(hasProgress)).length;
   const completedDays = days.filter(day => {
     const tasks = availableTasks(day);
     return tasks.length > 0 && tasks.every(task => task.done);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -30,9 +30,11 @@ import {
 } from '@/lib/planner';
 import { addDays, hijriDate, hijriMonths, mondayOf, ramadanStartFor } from '@/lib/hijri';
 import { badgeRemaining, badgeStats, upcomingBadges, type BadgeDefinition } from '@/lib/badges';
-import { dayEncouragement, taskPraise } from '@/lib/encouragement';
+import { dayEncouragement, prayerPraise, taskPraise } from '@/lib/encouragement';
+import { hasProgress, isPrayerTask, markTask, prayersOf, tasksShare, type Prayer } from '@/lib/prayers';
 import { missedBefore, streakLength } from '@/lib/streak';
 import { BadgeAwardDialog, ProgressLine } from './badges';
+import { PrayerMarks } from './prayer-marks';
 import { celebrate } from './celebration';
 import { glass } from '@/lib/glass';
 import { Moon as MoonPhase } from './moon';
@@ -65,7 +67,7 @@ export function MyDay({
   onSelectDate: (date: string) => void;
   saving: boolean;
   /** Kayıt başarısızsa null döner. */
-  onTask: (id: string, done: boolean) => Promise<BadgeDefinition[] | null>;
+  onTask: (id: string, done: boolean, prayer?: Prayer) => Promise<BadgeDefinition[] | null>;
   onLighten: () => void;
   onReflection: (reflection: NonNullable<Day['reflection']>) => Promise<BadgeDefinition[] | null>;
   weeklyNotice?: string;
@@ -75,10 +77,11 @@ export function MyDay({
 }) {
   const [celebration, setCelebration] = useState<{ id: number; message: string }>();
   const [badgeAwards, setBadgeAwards] = useState<BadgeDefinition[]>([]);
-  const [pending, setPending] = useState<{ id: string; done: boolean }>();
+  const [pending, setPending] = useState<Task>();
   const [popped, setPopped] = useState<string>();
   const closeAwards = useCallback(() => setBadgeAwards([]), []);
-  const tasks = day ? availableTasks(day) : [];
+  // Kaydedilmekte olan işaret, yanıt beklenmeden görünür.
+  const tasks = (day ? availableTasks(day) : []).map((task) => pending?.id === task.id ? pending : task);
   const taskGroups = [
     ['sabah', 'Sabah', Sunrise],
     ['ogle', 'Öğle', Sun],
@@ -96,8 +99,7 @@ export function MyDay({
   const ramadanStarted = Boolean(day && today >= ramadanStartFor(day.date));
   const reflectionSealed = Boolean(day?.reflection);
 
-  const isDone = (task: Task) => pending?.id === task.id ? pending.done : task.done;
-  const doneCount = tasks.filter(isDone).length;
+  const doneCount = tasks.filter((task) => task.done).length;
   const isToday = date === today;
   const stats = useMemo(() => badgeStats(days, today), [days, today]);
   const missed = useMemo(() => missedBefore(days, today), [days, today]);
@@ -109,21 +111,24 @@ export function MyDay({
     window.setTimeout(() => setCelebration((current) => (current?.id === id ? undefined : current)), 2600);
   }
 
-  async function completeTask(task: Task, done: boolean, target: HTMLElement) {
+  async function completeTask(task: Task, done: boolean, target: HTMLElement, prayer?: Prayer) {
     if (!day || saving || pending) return;
     // İşaret hemen görünür; övgü, kayıt gerçekten tamamlanınca gelir.
-    setPending({ id: task.id, done });
-    setPopped(done ? task.id : undefined);
-    const awards = await onTask(task.id, done);
+    const marked = markTask(task, done, prayer);
+    const firstStep = !tasks.some(hasProgress);
+    setPending(marked);
+    setPopped(done ? prayer ?? task.id : undefined);
+    const awards = await onTask(task.id, done, prayer);
     setPending(undefined);
     if (!awards || !done) return;
-    const complete = tasks.every((item) => item.id === task.id || item.done);
+    const complete = marked.done && tasks.every((item) => item.id === task.id || item.done);
     const nextDays = days.map((item) => item.date !== date ? item : {
-      ...item, tasks: item.tasks.map((entry) => entry.id === task.id ? { ...entry, done } : entry),
+      ...item, tasks: item.tasks.map((entry) => entry.id === task.id ? marked : entry),
     });
     if (awards.length) setBadgeAwards(awards);
+    else if (prayer && !marked.done) praise(prayerPraise(prayer, firstStep, isToday ? streakLength(nextDays, today) : 0));
     else praise(taskPraise(task, tasks.filter((item) => item.done && item.id !== task.id).length + 1, tasks.length,
-      isToday ? streakLength(nextDays, today) : 0, stats.completedTasks));
+      isToday && firstStep ? streakLength(nextDays, today) : 0, stats.completedTasks));
     const box = target.getBoundingClientRect();
     if (awards.length || complete) celebrate({ kind: awards.length ? 'badge' : 'day' });
     else celebrate({ kind: 'task', x: box.left + box.width / 2, y: box.top + box.height / 2 });
@@ -193,7 +198,7 @@ export function MyDay({
           {week.map((key) => {
             const planned = days.find((item) => item.date === key);
             const weekTasks = planned ? availableTasks(planned) : [];
-            const share = weekTasks.length ? weekTasks.filter((task) => task.done).length / weekTasks.length : 0;
+            const share = tasksShare(weekTasks);
             const active = key === date;
             return (
               <button
@@ -241,9 +246,9 @@ export function MyDay({
         {isToday && tasks.length > 0 && (
           <div className="mb-8">
             <p className="mb-3 text-base text-foreground">
-              {dayEncouragement({ done: doneCount, total: tasks.length, streak: stats.streak, missed })}
+              {dayEncouragement({ done: doneCount, total: tasks.length, streak: stats.streak, missed, started: tasks.some(hasProgress) })}
             </p>
-            <ProgressLine share={doneCount / tasks.length} label="Bugünün ilerlemesi" />
+            <ProgressLine share={tasksShare(tasks)} label="Bugünün ilerlemesi" />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm text-muted-foreground">
               {stats.streak > 0 && (
                 <span className="inline-flex items-center gap-1.5">
@@ -274,37 +279,42 @@ export function MyDay({
                     <h3 className="text-sm font-medium leading-6 text-muted-foreground">{label}</h3>
                     <div className="mt-1">
                       {periodTasks.map((task) => (
+                        <Fragment key={task.id}>
                         <label
-                          key={task.id}
                           className={`flex items-center gap-3.5 min-h-12 py-2 rounded-lg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ring ${
                             saving || future ? 'cursor-default' : 'cursor-pointer'
                           }`}
                         >
                           <input
                             type="checkbox"
-                            checked={isDone(task)}
+                            checked={task.done}
                             disabled={saving || future}
                             onChange={(event) => void completeTask(task, event.target.checked, event.target.nextElementSibling as HTMLElement)}
                             className="sr-only"
                           />
                           <span
                             className={`size-6 rounded-full flex items-center justify-center shrink-0 transition-colors border-[1.5px] ${
-                              isDone(task)
+                              task.done
                                 ? `bg-primary border-primary text-primary-foreground ${popped === task.id ? 'check-pop' : ''}`
                                 : 'border-input'
                             }`}
                           >
-                            {isDone(task) && <Check className="size-3.5" strokeWidth={2.5} />}
+                            {task.done && <Check className="size-3.5" strokeWidth={2.5} />}
                           </span>
-                          <span className={`flex-1 text-base leading-snug ${isDone(task) ? 'text-muted-foreground' : 'text-foreground'}`}>
+                          <span className={`flex-1 text-base leading-snug ${task.done ? 'text-muted-foreground' : 'text-foreground'}`}>
                             {taskTitle(task)}
                           </span>
                           {taskAmount(task) && (
                             <span className="text-[13px] text-muted-foreground text-right shrink-0 max-w-[45%]">
-                              {taskAmount(task)}
+                              {isPrayerTask(task) ? `${prayersOf(task).length} / 5 vakit` : taskAmount(task)}
                             </span>
                           )}
                         </label>
+                        {isPrayerTask(task) && (
+                          <PrayerMarks task={task} disabled={saving || future} popped={popped}
+                            onMark={(prayer, done, target) => void completeTask(task, done, target, prayer)} />
+                        )}
+                        </Fragment>
                       ))}
                     </div>
                   </section>
