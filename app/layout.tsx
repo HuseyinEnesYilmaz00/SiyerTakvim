@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: 'Siyer Takvim',
   applicationName: 'Siyer Takvim',
   manifest: '/manifest.webmanifest',
-  description: 'Üç Aylar için kişisel manevi gelişim planı',
+  description: 'Yıl boyu kişisel manevi gelişim planı',
   icons: { icon: '/siyer-takvim-icon-192.png', apple: '/siyer-takvim-icon-192.png' },
   appleWebApp: { capable: true, title: 'Siyer Takvim', statusBarStyle: 'default' },
 };

@@ -47,7 +47,7 @@ const titles: Record<Step, string> = {
   classes: 'Haftalık okul programın',
   work: 'Çalışma programın',
   sleep: 'Uyku düzenin',
-  program: 'Üç Aylar hedeflerin',
+  program: 'Hedeflerin',
 };
 
 export type Registration = { email: string; password: string };

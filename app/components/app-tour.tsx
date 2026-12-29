@@ -9,7 +9,7 @@ import { glass } from '@/lib/glass';
 const steps = [
   {
     title: 'Günüm',
-    detail: 'Bugünün görevlerini sabah, öğle, akşam ve gün boyu bloklarında burada görürsün. Tamamladıkça işaretle; görev ve gün kutlamaları burada çıkar.',
+    detail: 'Bugünün görevlerini sabah, öğle, akşam, gece ve gün boyu bloklarında burada görürsün. Tamamladıkça işaretle; görev ve gün kutlamaları burada çıkar.',
     section: 'day' as Section,
     icon: CalendarCheck,
   },

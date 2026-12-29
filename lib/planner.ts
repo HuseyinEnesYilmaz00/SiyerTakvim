@@ -1,6 +1,11 @@
-import { activityCatalog, targetUnitLabels, type ActivityTarget, type Goal, type TargetUnit } from './activity-catalog';
+import {
+  activityCatalog, fastingGoals, targetUnitLabels,
+  type ActivityDefinition, type ActivityTarget, type Goal, type TargetUnit,
+} from './activity-catalog';
+import { addDays, dateKey, dayOffset, hijriDate, isRamadan, mondayOf, voluntaryFastAllowed, weekdayOf } from './hijri';
 
-export const catalog = activityCatalog;
+export const catalog: Record<Goal, ActivityDefinition> = activityCatalog;
+export { addDays, dateKey, dayDate, dayOffset, hijriLabel } from './hijri';
 export type { Goal } from './activity-catalog';
 export const weekdays = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 export const periods = { sabah: 'Sabah', ogle: 'Öğle', aksam: 'Akşam', esnek: 'Esnek' } as const;
@@ -22,7 +27,7 @@ export type WeeklyReview = {
   completionRate: number;
   consistencyRate: number;
   score: number;
-  action: 'increase' | 'maintain' | 'ease';
+  action: 'increase' | 'maintain' | 'ease' | 'restart';
   loadFactor: number;
 };
 export type TimeBlock = { weekday: number; start: string; end: string };
@@ -56,6 +61,10 @@ export type Profile = {
   weeklyReviews?: WeeklyReview[];
   adaptiveLoad?: number;
   seriesProtectionActive?: boolean;
+  /** Ramazan günlerine oruç takibi eklenir; yalnızca açıkça false ise eklenmez. */
+  ramadanFast?: boolean;
+  /** Kayıtlı planı üreten motorun sürümü. */
+  planVersion?: number;
   period: keyof typeof periods;
 };
 export type Task = {
@@ -68,7 +77,7 @@ export type Task = {
   targetUnit?: TargetUnit;
   targetTime?: string;
   pauseInMode?: boolean;
-  period?: 'sabah' | 'ogle' | 'aksam' | 'gun_boyu';
+  period?: 'sabah' | 'ogle' | 'aksam' | 'gece' | 'gun_boyu';
   loadPoints?: number;
   done: boolean;
 };
@@ -80,177 +89,286 @@ export type Day = {
   tasks: Task[];
   cyclePaused?: boolean;
   lightened?: boolean;
+  /** Kullanıcının elle değiştirdiği gün; plan yenilenirken korunur. */
+  edited?: boolean;
   reflection?: {
     mood: 'huzurlu' | 'iyi' | 'yorgun' | 'zor';
     text: string;
     sealedAt: string;
   };
 };
-export const dateKey = (date: Date) => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
-export const dayDate = (key: string) => new Date(key + 'T12:00:00+03:00');
+/** Plan motoru değiştiğinde artır: kayıtlı planların geleceği bir kez yeniden kurulur. */
+export const PLAN_VERSION = 2;
+/** Plan her zaman bu kadar gün ileriye kurulur ve haftalar geçtikçe uzar. */
+export const PLAN_DAYS = 56;
 
-// Recep follows the 2026 Diyanet listing. Later boundaries use Umm al-Qura.
-export const season = [
-  { name: 'Recep', start: '2026-12-10' },
-  { name: 'Şaban', start: '2027-01-09' },
-  { name: 'Ramazan', start: '2027-02-08' },
-] as const;
-export const seasonEnd = '2027-03-09';
-export const seasonStart = season[0].start;
-export const dayOffset = (date: string, start: string) =>
-  Math.round((dayDate(date).getTime() - dayDate(start).getTime()) / 86_400_000);
-export const addDays = (key: string, amount: number) => {
-  const date = dayDate(key);
-  date.setUTCDate(date.getUTCDate() + amount);
-  return dateKey(date);
-};
-export function seasonMonth(key: string) {
-  return key >= season[2].start ? 2 : key >= season[1].start ? 1 : 0;
-}
-export function hijriLabel(key: string) {
-  const month = season[seasonMonth(key)];
-  return `${dayOffset(key, month.start) + 1} ${month.name} 1448`;
-}
-
-const windows = { sabah: [420, 720], ogle: [720, 1080], aksam: [1080, 1320] } as const;
-type ScheduledPeriod = keyof typeof windows;
-
-function findSlot(blocks: TimeBlock[], period: ScheduledPeriod, budget: number) {
-  const [start, end] = windows[period];
-  let candidate: number = start;
-  const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  for (const block of [...blocks].sort((a, b) => a.start.localeCompare(b.start))) {
-    if (candidate + budget <= toMinutes(block.start)) break;
-    candidate = Math.max(candidate, toMinutes(block.end));
-  }
-  return candidate + budget <= end ? candidate : undefined;
-}
+type Span = readonly [number, number];
+type SlotPeriod = 'sabah' | 'ogle' | 'aksam' | 'gece';
+const dayPeriods = ['sabah', 'ogle', 'aksam'] as const;
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clamp = (value: number, minimum: number, maximum: number) => Math.min(maximum, Math.max(minimum, value));
 
 function blocksOn(profile: Profile, date: string) {
   const student = profile.role === 'ogrenci' || profile.role === 'ikisi';
   const worker = profile.role === 'calisan' || profile.role === 'ikisi';
   const classes = student && (!profile.termEnd || date <= profile.termEnd) ? profile.classes ?? [] : [];
   const work = worker ? profile.workHours ?? [] : [];
-  return [...classes, ...work, ...(profile.commitments ?? [])].filter(block => block.weekday === dayDate(date).getUTCDay());
+  const weekday = weekdayOf(date);
+  return [...classes, ...work, ...(profile.commitments ?? [])].filter(block => block.weekday === weekday);
 }
 
-function schedule(profile: Profile, date: string, budget: number): Pick<Day, 'period' | 'startTime' | 'budget'> {
-  const blocks = blocksOn(profile, date);
-  if (!budget || !blocks.length) return { period: profile.period, budget };
-  const periods: ScheduledPeriod[] = ['sabah', 'ogle', 'aksam'];
-  if (profile.period !== 'esnek') {
-    periods.splice(periods.indexOf(profile.period), 1);
-    periods.unshift(profile.period);
+/** Uyanık olunan saatlerden dolu blokları çıkarır; çakışan bloklar iki kez sayılmaz. */
+function freeSpans(profile: Profile, date: string): Span[] {
+  const wake = toMinutes(profile.wakeTime || '07:30');
+  const sleep = toMinutes(profile.sleepTime || '23:30');
+  const end = sleep <= wake ? sleep + 1440 : sleep;
+  const spans: Span[] = [];
+  let cursor = wake;
+  for (const block of blocksOn(profile, date).sort((a, b) => a.start.localeCompare(b.start))) {
+    const from = toMinutes(block.start);
+    if (from > cursor) spans.push([cursor, Math.min(from, end)]);
+    cursor = Math.max(cursor, toMinutes(block.end));
   }
-  for (const period of periods) {
-    const minute = findSlot(blocks, period, budget);
-    if (minute === undefined) continue;
-    const startTime = [Math.floor(minute / 60), minute % 60].map(value => String(value).padStart(2, '0')).join(':');
-    return { period, budget, startTime };
-  }
-  return { period: profile.period, budget: 0 };
+  if (cursor < end) spans.push([cursor, end]);
+  return spans;
 }
 
-export function makePlan(profile: Profile, start = dateKey(new Date()), length = 7): Day[] {
-  const first = start < seasonStart ? seasonStart : start;
-  const rampStart = profile.rampStart ?? first;
-  const countDays = Math.max(0, Math.min(length, dayOffset(seasonEnd, first)));
-  const strategies = new Map(profile.strategy?.activities.map(item => [item.id, item]) ?? []);
-  const flexiblePeriods = ['sabah', 'ogle', 'aksam'] as const;
+const periodWindows: Record<SlotPeriod, Span> = {
+  sabah: [0, 720], ogle: [720, 1080], aksam: [1080, 1320], gece: [1320, 2880],
+};
+const within = (spans: Span[], [start, end]: Span) => spans
+  .map(([from, to]): Span => [Math.max(from, start), Math.min(to, end)])
+  .filter(([from, to]) => to > from);
+const spanMinutes = (spans: Span[]) => spans.reduce((total, [from, to]) => total + to - from, 0);
 
-  const days = Array.from({ length: countDays }, (_, index) => {
-    const date = addDays(first, index);
-    const weekday = dayDate(date).getUTCDay();
-    const student = profile.role === 'ogrenci' || profile.role === 'ikisi';
-    const examDate = student && profile.examDates?.includes(date);
-    const finals = student && profile.finalsStart && profile.finalsEnd &&
-      date >= profile.finalsStart && date <= profile.finalsEnd;
-    const busy = examDate || finals || profile.exam || profile.busyDays.includes(weekday);
-    const level = Math.floor(Math.max(0, dayOffset(date, rampStart)) / 7);
-    const hijriDay = dayOffset(date, season[seasonMonth(date)].start) + 1;
-    const mondayIndex = (weekday + 6) % 7;
-    const weeklySlot = (frequency: number, offset: number) => {
-      const safeFrequency = Math.max(1, Math.min(7, frequency));
-      const positions = Array.from({ length: safeFrequency }, (_, slot) => Math.floor(slot * 7 / safeFrequency));
-      return positions.includes((mondayIndex + offset) % 7);
-    };
-    const eligibleGoals = profile.goals.filter((goal, goalIndex) => {
-      const definition = catalog[goal];
-      const target: ActivityTarget = profile.targets?.[goal] ?? definition.defaultTarget;
-      if (definition.cadence === 'fixed-weekdays') return (target.weekdays ?? [1, 4]).includes(weekday);
-      if (definition.cadence === 'hijri-days') return [13, 14, 15].includes(hijriDay);
-      if (definition.cadence === 'daily') return true;
-      return weeklySlot(target.frequencyPerWeek ?? definition.defaultTarget.frequencyPerWeek ?? 1, goalIndex % 7);
-    });
-    const eligibleHabits = (profile.habits ?? []).filter((habit, habitIndex) =>
-      weeklySlot(habit.target?.frequencyPerWeek ?? 3, (eligibleGoals.length + habitIndex) % 7));
-    const items: (Goal | Habit)[] = [
-      ...eligibleGoals.sort((a, b) => (strategies.get(b)?.priority ?? 50) - (strategies.get(a)?.priority ?? 50)),
-      ...eligibleHabits,
-    ];
-    const tasks = items.map((item, itemIndex): Task => {
-      if (typeof item !== 'string') return {
-        id: date + '-' + item.id, goal: 'habit', title: item.title,
-        minutes: item.target?.unit === 'minutes' ? item.target.amount ?? 10 : 10,
-        loadPoints: item.target?.unit === 'minutes' ? item.target.amount ?? 10 : 8,
-        period: profile.period === 'esnek' ? flexiblePeriods[itemIndex % 3] : profile.period,
-        pauseInMode: item.pauseInMode,
-        targetAmount: item.target?.amount, targetUnit: item.target?.unit, targetTime: item.target?.time, done: false,
-      };
-      const target: ActivityTarget = profile.targets?.[item] ?? catalog[item].defaultTarget;
-      const strategy = strategies.get(item);
-      const targetPercent = item === 'farz_namaz' ? 1 : strategy
-        ? Math.min(2.5, (strategy.startingPercent + strategy.weeklyIncreasePercent * level) * (profile.adaptiveLoad ?? 1))
-        : profile.adaptiveLoad ?? 1;
-      const busyFactor = busy && !['farz_namaz', 'mulk', 'vakia', 'kehf'].includes(item) ? 0.75 : 1;
-      const targetAmount = item === 'farz_namaz' ? 5 : target.amount === undefined
-        ? undefined : Math.max(1, Math.round(target.amount * targetPercent * busyFactor));
-      const amountRatio = target.amount && targetAmount ? targetAmount / target.amount : 1;
-      const minutes = target.unit === 'minutes' && targetAmount
-        ? targetAmount
-        : Math.max(1, Math.round(catalog[item].estimatedMinutes * amountRatio));
-      const preferred = catalog[item].preferredPeriod;
-      const period = ['farz_namaz', 'su', 'pazartesi_persembe_orucu', 'eyyami_biyd_orucu'].includes(item)
-        ? 'gun_boyu'
-        : preferred === 'esnek'
-          ? (profile.period === 'esnek' ? flexiblePeriods[itemIndex % 3] : profile.period)
-          : preferred;
-      return {
-        id: date + '-' + item, goal: item, minutes, targetAmount,
-        targetUnit: target.unit, targetTime: target.time,
-        period,
-        loadPoints: Math.round(minutes * catalog[item].loadWeight * 10) / 10,
-        ...(item === 'kuran' && target.unit === 'pages' ? { pages: targetAmount ?? Math.max(1, Math.floor(minutes / 2)) } : {}),
-        pauseInMode: catalog[item].pauseInCycleMode, done: false,
-      };
-    });
-    const budget = tasks.reduce((total, task) => total + task.minutes, 0);
-    const scheduled = schedule(profile, date, Math.min(240, budget));
-    return { date, ...scheduled, budget, tasks,
-      ...(profile.seriesProtectionActive ? { cyclePaused: true } : {}) };
+/** Boş zamanın yaklaşık yedide biri plana ayrılır; namaz vakitleri ve oruç bu sınıra girmez. */
+const dayCapacity = (freeMinutes: number) => clamp(Math.round(freeMinutes * 0.15), 20, 150);
+
+function isHeavyDay(profile: Profile, date: string) {
+  const student = profile.role === 'ogrenci' || profile.role === 'ikisi';
+  const examDate = student && profile.examDates?.includes(date);
+  const finals = student && profile.finalsStart && profile.finalsEnd &&
+    date >= profile.finalsStart && date <= profile.finalsEnd;
+  return Boolean(examDate || finals || profile.exam || profile.busyDays?.includes(weekdayOf(date)));
+}
+
+type PlanItem = { key: string; goal: Goal | 'habit'; habit?: Habit; target: ActivityTarget; index: number };
+
+function planItems(profile: Profile): PlanItem[] {
+  // Eski sürümlerden kalan, katalogda artık bulunmayan hedefler planı bozmaz.
+  const goals = profile.goals.filter(goal => catalog[goal] && goal !== 'ramazan_orucu');
+  if (profile.ramadanFast !== false) goals.unshift('ramazan_orucu');
+  return [
+    ...goals.map((goal, index) => ({ key: goal, goal, index, target: profile.targets?.[goal] ?? catalog[goal].defaultTarget })),
+    ...(profile.habits ?? []).map((habit, index) => ({
+      key: habit.id, goal: 'habit' as const, habit, index: goals.length + index,
+      target: habit.target ?? { unit: 'completion' as const, amount: 1 },
+    })),
+  ];
+}
+
+/** Haftalık sıklığı olan bir öğe için sıklık, günü belli öğeler için undefined döner. */
+function weeklyFrequency(item: PlanItem) {
+  if (item.goal !== 'habit' && catalog[item.goal].cadence !== 'weekly') return undefined;
+  const fallback = item.goal === 'habit' ? 3 : catalog[item.goal].defaultTarget.frequencyPerWeek ?? 1;
+  return clamp(Math.round(item.target.frequencyPerWeek ?? fallback), 1, 7);
+}
+
+function scheduledOn(item: PlanItem, date: string) {
+  if (item.goal === 'habit') return false;
+  switch (catalog[item.goal].cadence) {
+    case 'daily': return true;
+    case 'ramadan': return isRamadan(date);
+    case 'hijri-days': return voluntaryFastAllowed(date) && [13, 14, 15].includes(hijriDate(date).day);
+    case 'fixed-weekdays':
+      return (item.target.weekdays ?? catalog[item.goal].defaultTarget.weekdays ?? []).includes(weekdayOf(date)) &&
+        (!fastingGoals.includes(item.goal) || voluntaryFastAllowed(date));
+    default: return false;
+  }
+}
+
+function combinations(size: number, from = 0): number[][] {
+  if (!size) return [[]];
+  const result: number[][] = [];
+  for (let day = from; day <= 7 - size; day++) {
+    for (const rest of combinations(size - 1, day + 1)) result.push([day, ...rest]);
+  }
+  return result;
+}
+
+function itemMinutes(item: PlanItem, amount = item.target.amount) {
+  if (item.target.unit === 'minutes') return amount ?? 10;
+  if (item.goal === 'habit') return 10;
+  const { estimatedMinutes, defaultTarget } = catalog[item.goal];
+  // Tahmini süre katalogdaki başlangıç hedefi içindir; hedef büyüdükçe süre de büyür.
+  const ratio = scalableUnits.has(item.target.unit) && amount && defaultTarget.amount && defaultTarget.unit === item.target.unit
+    ? amount / defaultTarget.amount : 1;
+  return Math.max(1, Math.round(estimatedMinutes * ratio));
+}
+
+/**
+ * Haftalık öğeleri pazartesi–pazar haftasına dağıtır. Her öğe tam istenen sayıda güne düşer;
+ * boş, sınavsız ve daha az yüklü günler seçilir, seçilen günler haftaya yayılır.
+ */
+function weekPlacement(profile: Profile, items: PlanItem[], monday: string) {
+  const dates = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const cost = dates.map(date => {
+    const daily = items.filter(item => scheduledOn(item, date) && !fastingGoals.includes(item.goal) && item.goal !== 'farz_namaz');
+    return daily.reduce((total, item) => total + itemMinutes(item), 0) +
+      Math.max(0, 960 - spanMinutes(freeSpans(profile, date))) / 6 + (isHeavyDay(profile, date) ? 60 : 0);
   });
-  return days;
+  const placement = new Map<string, Set<string>>();
+  const weekly = items.filter(item => weeklyFrequency(item) !== undefined)
+    .sort((a, b) => itemMinutes(b) - itemMinutes(a) || a.index - b.index);
+  for (const item of weekly) {
+    const frequency = weeklyFrequency(item)!;
+    let best: number[] = [];
+    let bestScore = Infinity;
+    for (const days of combinations(frequency)) {
+      const spacing = days.reduce((total, day, index) => {
+        const gap = (index + 1 < days.length ? days[index + 1] : days[0] + 7) - day;
+        return total + (gap - 7 / frequency) ** 2;
+      }, 0);
+      const score = days.reduce((total, day) => total + cost[day], 0) + spacing * 6;
+      if (score < bestScore - 1e-9) { best = days; bestScore = score; }
+    }
+    for (const day of best) cost[day] += itemMinutes(item);
+    placement.set(item.key, new Set(best.map(day => dates[day])));
+  }
+  return placement;
 }
 
-/** Önizleme ve kayıt öncesinde seçilmiş ama geçerli haftada hiç görünmeyen görevleri bildirir. */
+const scalableUnits = new Set<TargetUnit>(['pages', 'minutes', 'count', 'glasses']);
+/** Bir kez yapılan ibadetler çoğaltılmaz; hedef, kullanıcı geliştirmek istemedikçe aşılmaz. */
+function targetCeiling(profile: Profile, unit: TargetUnit) {
+  return profile.intention === 'gelistir' && unit !== 'glasses' ? 1.5 : 1;
+}
+
+export function makePlan(profile: Profile, start = dateKey(new Date()), length = PLAN_DAYS): Day[] {
+  const rampStart = profile.rampStart ?? start;
+  const items = planItems(profile);
+  const strategies = new Map(profile.strategy?.activities.map(item => [item.id as string, item]) ?? []);
+  const load = clamp(profile.adaptiveLoad ?? 1, 0.6, 1);
+  const weeks = new Map<string, Map<string, Set<string>>>();
+
+  return Array.from({ length: Math.max(0, length) }, (_, offset): Day => {
+    const date = addDays(start, offset);
+    const monday = mondayOf(date);
+    if (!weeks.has(monday)) weeks.set(monday, weekPlacement(profile, items, monday));
+    const placement = weeks.get(monday)!;
+    const heavy = isHeavyDay(profile, date);
+    const level = Math.floor(Math.max(0, dayOffset(date, rampStart)) / 7);
+    const free = freeSpans(profile, date);
+
+    const today = items
+      .filter(item => placement.get(item.key)?.has(date) ?? scheduledOn(item, date))
+      .sort((a, b) => (strategies.get(b.key)?.priority ?? (b.goal === 'habit' ? 0 : 50)) -
+        (strategies.get(a.key)?.priority ?? (a.goal === 'habit' ? 0 : 50)) || a.index - b.index);
+
+    const drafts = today.map(item => {
+      const { unit, amount } = item.target;
+      const scalable = item.goal !== 'habit' && scalableUnits.has(unit) && Boolean(amount);
+      const strategy = strategies.get(item.key);
+      const ramp = strategy ? strategy.startingPercent + strategy.weeklyIncreasePercent * level : 1;
+      const wanted = scalable
+        ? amount! * Math.min(targetCeiling(profile, unit), ramp) * load * (heavy && unit !== 'glasses' ? 0.75 : 1)
+        : amount;
+      return { item, scalable, wanted };
+    });
+
+    // Yer değiştirebilen miktarlar günün boş zamanına sığacak kadar küçültülür, hiç silinmez.
+    const counted = drafts.filter(({ item }) => !fastingGoals.includes(item.goal) && item.goal !== 'farz_namaz');
+    const minutesOf = (entries: typeof drafts) => entries.reduce((total, { item, wanted }) => total + itemMinutes(item, wanted), 0);
+    const flexible = counted.filter(({ item, scalable }) => scalable && item.target.unit !== 'glasses');
+    const flexibleMinutes = minutesOf(flexible);
+    const room = dayCapacity(spanMinutes(free)) - (minutesOf(counted) - flexibleMinutes);
+    const fit = flexibleMinutes > 0 ? clamp(room / flexibleMinutes, 0.4, 1) : 1;
+
+    const remaining = Object.fromEntries((Object.keys(periodWindows) as SlotPeriod[])
+      .map(period => [period, spanMinutes(within(free, periodWindows[period]))])) as Record<SlotPeriod, number>;
+    const pickPeriod = (item: PlanItem, minutes: number): NonNullable<Task['period']> => {
+      const definition = item.goal === 'habit' ? undefined : catalog[item.goal];
+      if (item.goal === 'farz_namaz' || item.goal === 'su' || fastingGoals.includes(item.goal)) return 'gun_boyu';
+      const preferred = definition?.preferredPeriod ?? 'esnek';
+      if (definition?.fixedPeriod && preferred !== 'esnek') return preferred;
+      const wish = preferred !== 'esnek' ? preferred : profile.period;
+      // Esnek etkinlik her gün aynı vakte düşer; alışkanlık böyle daha kolay yerleşir.
+      const first = wish !== 'esnek' ? wish : dayPeriods[item.index % 3];
+      const order: SlotPeriod[] = [first, ...dayPeriods.filter(period => period !== first)];
+      const period = order.find(entry => remaining[entry] >= minutes) ??
+        order.reduce((best, entry) => remaining[entry] > remaining[best] ? entry : best);
+      remaining[period] -= minutes;
+      return period;
+    };
+
+    const tasks = drafts.map(({ item, scalable, wanted }): Task => {
+      const shrink = scalable && item.target.unit !== 'glasses' ? fit : 1;
+      const targetAmount = wanted === undefined ? undefined : Math.max(1, Math.round(wanted * shrink));
+      const minutes = itemMinutes(item, targetAmount);
+      const definition = item.goal === 'habit' ? undefined : catalog[item.goal];
+      return {
+        id: `${date}-${item.key}`, goal: item.goal, ...(item.habit ? { title: item.habit.title } : {}),
+        minutes, targetAmount, targetUnit: item.target.unit, targetTime: item.target.time,
+        period: pickPeriod(item, minutes),
+        loadPoints: Math.round(minutes * (definition?.loadWeight ?? 0.8) * 10) / 10,
+        ...(item.goal === 'kuran' && item.target.unit === 'pages' ? { pages: targetAmount } : {}),
+        pauseInMode: definition ? definition.pauseInCycleMode : Boolean(item.habit?.pauseInMode), done: false,
+      };
+    });
+
+    const first = dayPeriods.find(period => tasks.some(task => task.period === period));
+    return {
+      date, period: first ?? profile.period, budget: tasks.reduce((total, task) => total + task.minutes, 0),
+      ...startTimeFor(profile, date, tasks), tasks,
+      ...(profile.seriesProtectionActive ? { cyclePaused: true } : {}),
+    };
+  });
+}
+
+/** Dolu saat girilmiş günlerde ilk uygun boşluğu önerir. Vakti sabit ibadetler için saat önerilmez. */
+function startTimeFor(profile: Profile, date: string, tasks: Task[]): Pick<Day, 'startTime'> {
+  if (!blocksOn(profile, date).length) return {};
+  const free = freeSpans(profile, date);
+  for (const period of dayPeriods) {
+    const movable = tasks.filter(task => task.period === period &&
+      !(task.goal !== 'habit' && catalog[task.goal]?.fixedPeriod));
+    if (!movable.length) continue;
+    const slot = within(free, periodWindows[period])
+      .find(([from, to]) => to - from >= movable.reduce((total, task) => total + task.minutes, 0));
+    if (slot) return { startTime: [Math.floor(slot[0] / 60), slot[0] % 60].map(value => String(value).padStart(2, '0')).join(':') };
+  }
+  return {};
+}
+
+/** Elle değiştirilmiş ya da hafifletilmiş gün. Eski kayıtlarda işaret yerine görev kimliğine bakılır. */
+export const customizedDay = (day: Day) => Boolean(day.edited || day.lightened ||
+  day.tasks.some(task => task.id.includes('-manual-') || task.id.includes('-carry-')));
+
+/** Yeni üretilen günlere, kullanıcının elle yaptığı değişiklikleri ve günlük notlarını taşır. */
+export function mergePlan(previous: Day[], next: Day[], keepCustomized = true): Day[] {
+  const known = new Map(previous.map(day => [day.date, day]));
+  return next.map(day => {
+    const old = known.get(day.date);
+    if (!old) return day;
+    if (keepCustomized && customizedDay(old)) return old;
+    return old.reflection ? { ...day, reflection: old.reflection } : day;
+  });
+}
+
+/** Düzenleyicide değişen günleri işaretler; böylece haftalık yenileme onlara dokunmaz. */
+export function markEditedDays(before: Day[], after: Day[]): Day[] {
+  const original = new Map(before.map(day => [day.date, JSON.stringify(day.tasks)]));
+  return after.map(day => original.get(day.date) === JSON.stringify(day.tasks) ? day : { ...day, edited: true });
+}
+
+/** Tam bir haftada hiç görünmeyen haftalık ve günlük hedefleri bildirir. Yarım haftalar denetlenmez. */
 export function planCoverageIssues(profile: Profile, days: Day[]) {
   const issues: { weekStart: string; missing: Goal[] }[] = [];
-  for (let offset = 0; offset < days.length; offset += 7) {
-    const week = days.slice(offset, offset + 7);
-    if (!week.length) continue;
-    const present = new Set(week.flatMap(day => day.tasks.map(task => task.goal)));
-    const missing = profile.goals.filter(goal => {
-      const definition = catalog[goal];
-      if (definition.cadence === 'hijri-days') {
-        return week.some(day => [13, 14, 15].includes(dayOffset(day.date, season[seasonMonth(day.date)].start) + 1)) && !present.has(goal);
-      }
-      if (definition.cadence === 'fixed-weekdays') {
-        const target = profile.targets?.[goal] ?? definition.defaultTarget;
-        return week.some(day => (target.weekdays ?? definition.defaultTarget.weekdays ?? []).includes(dayDate(day.date).getUTCDay())) && !present.has(goal);
-      }
-      return !present.has(goal);
-    });
-    if (missing.length) issues.push({ weekStart: week[0].date, missing });
+  const goals = profile.goals.filter(goal => catalog[goal] && ['daily', 'weekly'].includes(catalog[goal].cadence));
+  for (let index = days.findIndex(day => weekdayOf(day.date) === 1); index >= 0 && index + 7 <= days.length; index += 7) {
+    const present = new Set(days.slice(index, index + 7).flatMap(day => day.tasks.map(task => task.goal)));
+    const missing = goals.filter(goal => !present.has(goal));
+    if (missing.length) issues.push({ weekStart: days[index].date, missing });
   }
   return issues;
 }
@@ -262,7 +380,7 @@ const legacyTitles: Record<string, string> = {
 export const taskTitle = (task: Task) => task.title ?? (task.goal === 'habit' ? 'Kişisel alışkanlık' :
   catalog[task.goal as Goal]?.title ?? legacyTitles[task.goal] ?? 'Alışkanlık');
 export const taskAmount = (task: Task) => {
-  if (task.goal === 'pazartesi_persembe_orucu' || task.goal === 'eyyami_biyd_orucu') return '';
+  if (fastingGoals.includes(task.goal)) return '';
   const amount = task.pages !== undefined ? task.pages + ' sayfa' :
     task.targetUnit === 'time' ? task.targetTime ?? '' :
     task.targetUnit === 'minutes' ? '' :
@@ -282,8 +400,9 @@ export const lightenableTask = (task: Task) => !task.done && Boolean(task.target
 export function streakLength(days: Day[], today: string) {
   let streak = 0;
   const byDate = new Map(days.map(day => [day.date, day]));
+  const first = days.reduce((earliest, day) => day.date < earliest ? day.date : earliest, today);
   let stamp = today;
-  for (; stamp >= seasonStart; stamp = addDays(stamp, -1)) {
+  for (; stamp >= first; stamp = addDays(stamp, -1)) {
     const day = byDate.get(stamp);
     if (!day) {
       if (stamp === today) continue;
@@ -306,7 +425,7 @@ function portion(total: number, index: number) {
 export function lightenDay(profile: Profile, days: Day[], selected: string): Day[] | undefined {
   const current = days.find(day => day.date === selected);
   const destination = Array.from({ length: 4 }, (_, index) => addDays(selected, index + 1));
-  if (!current || current.lightened || destination[3] >= seasonEnd) return;
+  if (!current || current.lightened) return;
   const tasks = availableTasks(current).filter(lightenableTask);
   if (!tasks.length) return;
   const edits = new Map(tasks.map(task => [task.id, task]));
@@ -355,9 +474,11 @@ export function lightenDay(profile: Profile, days: Day[], selected: string): Day
       };
     }
     const budget = availableTasks({ ...day, tasks: redistributed }).reduce((total, task) => total + task.minutes, 0);
-    const scheduled = schedule(profile, date, budget);
-    if (budget && !scheduled.budget) return;
-    byDate.set(date, { ...day, startTime: undefined, ...scheduled, tasks: redistributed });
+    if (budget > spanMinutes(freeSpans(profile, date))) return;
+    byDate.set(date, {
+      ...day, startTime: undefined, ...startTimeFor(profile, date, redistributed),
+      budget, edited: true, tasks: redistributed,
+    });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
