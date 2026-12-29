@@ -121,7 +121,7 @@ export async function readEvents(token: string, from: string, to: string) {
         token, `/calendars/${encodeURIComponent(calendar.id)}/events`, {
           singleEvents: 'true', orderBy: 'startTime', maxResults: '1000', timeZone: 'Europe/Istanbul',
           timeMin: `${from}T00:00:00+03:00`, timeMax: `${to}T23:59:59+03:00`,
-          fields: 'nextPageToken,items(id,status,summary,htmlLink,eventType,start,end,attendees(self,responseStatus))',
+          fields: 'nextPageToken,items(id,status,summary,htmlLink,eventType,transparency,start,end,attendees(self,responseStatus))',
           ...(pageToken ? { pageToken } : {}),
         });
       for (const item of page.items ?? []) {

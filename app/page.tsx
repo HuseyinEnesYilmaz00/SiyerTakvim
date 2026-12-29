@@ -31,6 +31,7 @@ import {
   mergePlan,
   PLAN_VERSION,
   periods,
+  avoidBusyHours,
   lightenDay,
   taskTitle,
   taskAmount,
@@ -49,7 +50,7 @@ import { newlyEarnedBadges } from '@/lib/badges';
 import { supabase } from '@/lib/supabase';
 import { gecisProps, glass } from '@/lib/glass';
 import { Onboarding, pendingKey, type Registration } from './components/onboarding';
-import { examPhase } from '@/lib/availability';
+import { examPhase, toMinutes } from '@/lib/availability';
 import { AcademicCalendar, type AcademicFields } from './components/academic-fields';
 import { TimeBlocks } from './components/time-blocks';
 import { Calendar } from './components/calendar';
@@ -1035,8 +1036,10 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
     };
   }, [user.id, user.email, user.email_confirmed_at, reload]);
 
-  async function save(next: Draft) {
+  async function save({ days, profile }: Draft) {
     if (!supabase || saving || journey === undefined) return false;
+    // Takvim etkinlikleri plana yalnızca hesap sırasında katılır; Google verisi asla kaydedilmez.
+    const next = { days, profile: { ...profile, busyEvents: undefined } };
     setSaving(true);
     setError('');
     try {
@@ -1069,17 +1072,22 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
   }
 
   useEffect(() => {
-    if (!journey || saving) return;
-    const adapted = weeklyAdaptation(journey.profile, journey.days, today);
-    if (!adapted) return;
+    if (!journey || saving || !calendar.settled) return;
+    const profile = { ...journey.profile, busyEvents: calendar.events };
+    const adapted = weeklyAdaptation(profile, journey.days, today);
+    const clock = new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
+    const freed = avoidBusyHours(profile, adapted?.days ?? journey.days, today, toMinutes(clock));
+    if (!adapted && !freed) return;
     void (async () => {
-      if (await save({ profile: adapted.profile, days: adapted.days })) {
-        setWeeklyNotice(adapted.review ? weeklyReviewMessage(adapted.review) : '');
-      }
+      if (!await save({ profile: adapted?.profile ?? journey.profile, days: freed?.days ?? adapted!.days })) return;
+      if (adapted) setWeeklyNotice(adapted.review ? weeklyReviewMessage(adapted.review) : '');
+      if (freed) toast.info(freed.dropped.length
+        ? `Takvimindeki dolu saatler boşaltıldı. Yer kalmayan günlerden çıkarıldı: ${freed.dropped.join(', ')}.`
+        : 'Takvimindeki dolu saatlere denk gelen görevler boş saatlere taşındı.');
     })();
     // A saved weekly review makes the next revision a no-op for this effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [journey?.revision, today]);
+  }, [journey?.revision, today, calendar.settled, calendar.events]);
 
   async function preview(profile: PlanProfile) {
     if (planning) return;
@@ -1100,7 +1108,7 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
       rampStart: profile.rampStart ?? key,
     });
     // Yeniden oluşturma elle yapılan değişiklikleri bırakır ama günün notunu korur.
-    const days = mergePlan(journey?.days ?? [], proposedPlan(revisedProfile, key), false);
+    const days = mergePlan(journey?.days ?? [], proposedPlan({ ...revisedProfile, busyEvents: calendar.events }, key), false);
     const unplaced = unplacedTitles(revisedProfile, days);
     if (unplaced.length) toast.warning(`Dolu saatlerin dışında yer bulunamadı, plana eklenmedi: ${unplaced.join(', ')}.`);
     await keepLoaderVisible();
@@ -1390,9 +1398,8 @@ function JourneyScreen({ user, onSignOut }: { user: User; onSignOut: () => void 
                 weeklyNotice={currentWeeklyNotice}
                 onLighten={() => {
                   if (!journey) return;
-                  const days = lightenDay(journey.profile, journey.days, selectedDate);
+                  const days = lightenDay({ ...journey.profile, busyEvents: calendar.events }, journey.days, selectedDate);
                   if (days) void save({ profile: journey.profile, days });
-                  else setError('Sonraki dört günde uygun boşluk olmadığı için plan değişmedi.');
                 }}
                 onTask={async (id, done) => {
                   if (!journey) return null;

@@ -26,8 +26,10 @@ export type CalendarEvent = {
   calendar?: string;
   color?: string;
   link?: string;
+  /** Google'da "müsait" işaretli etkinlik; saatini doldurmaz. */
+  free?: boolean;
 };
-export type EventDraft = Omit<CalendarEvent, 'id' | 'source' | 'calendar' | 'color' | 'link'>;
+export type EventDraft = Omit<CalendarEvent, 'id' | 'source' | 'calendar' | 'color' | 'link' | 'free'>;
 
 const lastDayOfMonth = (date: string) =>
   new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).getUTCDate();
@@ -54,6 +56,23 @@ const startsAt = (event: EventDraft, date: string) =>
 export const eventsOn = (events: CalendarEvent[], date: string) =>
   events.filter((event) => occursOn(event, date)).sort((a, b) =>
     startsAt(a, date).localeCompare(startsAt(b, date)) || a.title.localeCompare(b.title, 'tr'));
+
+/**
+ * Saatli etkinliklerin o gün doldurduğu dakikalar. Doğum günü veya tatil gibi tüm gün süren
+ * etkinlikler günü doldurmaz.
+ */
+export function eventSpans(events: CalendarEvent[], date: string): [number, number][] {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  return events.flatMap((event): [number, number][] => {
+    if (!event.startTime || !event.endTime || event.free || !occursOn(event, date)) return [];
+    const single = event.repeat !== 'none' || event.startDate === event.endDate;
+    const start = single || date === event.startDate ? minutes(event.startTime) : 0;
+    const last = minutes(event.endTime);
+    // Gece yarısı biten etkinliğin bitiş saati 00:00 olarak gelir.
+    const end = single ? (last < start || last === 0 ? 1440 : last) : date === event.endDate ? last : 1440;
+    return end > start ? [[start, end]] : [];
+  });
+}
 
 export function timeLabel(event: EventDraft, date: string) {
   if (!event.startTime || !event.endTime) return 'Tüm gün';
@@ -102,6 +121,7 @@ export const toRow = (draft: EventDraft): Omit<EventRow, 'id'> => ({
 export type GoogleEvent = {
   id: string; status?: string; summary?: string; description?: string; htmlLink?: string; eventType?: string;
   start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string };
+  transparency?: string;
   attendees?: { self?: boolean; responseStatus?: string }[];
 };
 
@@ -116,6 +136,7 @@ export function fromGoogle(item: GoogleEvent, calendar: { id: string; name: stri
     id: `google:${calendar.id}:${item.id}`, source: 'google' as const, repeat: 'none' as const,
     title: item.summary?.trim() || 'Başlıksız etkinlik', note: '',
     calendar: calendar.name, color: calendar.color, link: item.htmlLink,
+    ...(item.transparency === 'transparent' ? { free: true } : {}),
   };
   if (item.start?.date) {
     // Google'da tüm gün süren etkinliğin bitiş tarihi, son günün ertesidir.

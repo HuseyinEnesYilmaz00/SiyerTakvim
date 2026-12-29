@@ -5,6 +5,7 @@ import {
 import {
   busySpans, examPhase, freeSpans, overlaps, spanMinutes, toClock, toMinutes, within, worshipWindow, type Span,
 } from './availability';
+import type { CalendarEvent } from './events';
 import { addDays, dateKey, dayOffset, hijriDate, isRamadan, mondayOf, voluntaryFastAllowed, weekdayOf } from './hijri';
 
 export const catalog: Record<Goal, ActivityDefinition> = activityCatalog;
@@ -66,6 +67,8 @@ export type Profile = {
   seriesProtectionActive?: boolean;
   /** Ramazan günlerine oruç takibi eklenir; yalnızca açıkça false ise eklenmez. */
   ramadanFast?: boolean;
+  /** Takvimdeki etkinlikler. Yalnızca plan kurulurken eklenir, hiçbir zaman kaydedilmez. */
+  busyEvents?: CalendarEvent[];
   /** Kayıtlı planı üreten motorun sürümü. */
   planVersion?: number;
   period: keyof typeof periods;
@@ -256,7 +259,7 @@ function buildTask(item: PlanItem, date: string, amount: number | undefined): Ta
  * Görevlere dolu saatlerin dışında yer bulur. Boş yer bulunamayan görev sonuçta yer almaz;
  * hiçbir görev dolu bir saate konmaz.
  */
-export function placeTasks(profile: Profile, date: string, tasks: Task[]): Task[] {
+export function placeTasks(profile: Profile, date: string, tasks: Task[], taken: Span[] = []): Task[] {
   const busy = busySpans(profile, date);
   let open = freeSpans(profile, date);
   const reserve = ([start, end]: Span) => {
@@ -264,6 +267,7 @@ export function placeTasks(profile: Profile, date: string, tasks: Task[]): Task[
     open = open.flatMap(([from, to]): Span[] => [[from, Math.min(to, start - 5)], [Math.max(from, end + 5), to]])
       .filter(([from, to]) => to > from);
   };
+  taken.forEach(reserve);
   const earliest = (window: Span, minutes: number) => {
     for (const [from, to] of within(open, window)) {
       const start = Math.ceil(from / 5) * 5;
@@ -434,74 +438,97 @@ export const pausedTask = (task: Task) => task.goal === 'kuran' ||
   ['farz_namaz', 'namaz'].includes(task.goal) || Boolean(task.pauseInMode);
 export const availableTasks = (day: Day) => day.cyclePaused ? day.tasks.filter(task => !pausedTask(task) || task.done) : day.tasks;
 
-const lightenableUnits = new Set<TargetUnit>(['pages', 'count', 'glasses']);
-export const lightenableTask = (task: Task) => !task.done && Boolean(task.targetUnit &&
-  lightenableUnits.has(task.targetUnit)) && (task.pages ?? task.targetAmount ?? 0) > 1;
-
-function portion(total: number, index: number) {
-  const remaining = total - Math.ceil(total / 5);
-  return Math.floor(remaining / 4) + (index < remaining % 4 ? 1 : 0);
+/**
+ * Takvime sonradan eklenen etkinliklerle çakışan görevleri boş bir saate taşır; yer yoksa o günden
+ * çıkarır. Çakışmayan, tamamlanmış ve kullanıcının elle eklediği saatsiz görevlere dokunmaz.
+ */
+export function avoidBusyHours(profile: Profile, days: Day[], today: string, now = 0) {
+  let moved = 0;
+  const dropped: string[] = [];
+  const next = days.map(day => {
+    if (day.date < today) return day;
+    const past = day.date === today ? now : 0;
+    const busy = busySpans(profile, day.date);
+    if (!busy.length) return day;
+    const spanOf = (task: Task): Span => [toMinutes(task.startTime!), toMinutes(task.startTime!) + task.minutes];
+    const clashes = (task: Task) => {
+      if (task.done || allDay(task.goal)) return false;
+      if (task.startTime) return spanOf(task)[1] > past && overlaps(busy, spanOf(task));
+      return ['duha', 'evvabin', 'teheccud', 'erken_yatma'].includes(task.goal) && !task.id.includes('-manual-') &&
+        !placeTasks(profile, day.date, [task]).length;
+    };
+    const clashing = day.tasks.filter(clashes);
+    if (!clashing.length) return day;
+    const kept = day.tasks.filter(task => !clashing.includes(task));
+    const placed = placeTasks(profile, day.date, clashing,
+      [...kept.filter(task => task.startTime).map(spanOf), ...(past ? [[0, past] as Span] : [])]);
+    moved += placed.length;
+    dropped.push(...clashing.filter(task => !placed.some(item => item.id === task.id)).map(taskTitle));
+    const tasks = [...kept, ...placed].sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
+    return { ...day, tasks, budget: tasks.reduce((total, task) => total + task.minutes, 0) };
+  });
+  return moved || dropped.length ? { days: next, moved, dropped: [...new Set(dropped)] } : undefined;
 }
 
+const lightenableUnits = new Set<TargetUnit>(['pages', 'count', 'minutes']);
+const taskSize = (task: Task) => task.pages ?? task.targetAmount ?? 0;
+/** Hafifletilen görevden geriye kalan: beşte biri, süreli görevlerde en az 5 dakika. */
+const lightSize = (task: Task) =>
+  Math.min(taskSize(task), Math.max(task.targetUnit === 'minutes' ? 5 : 1, Math.ceil(taskSize(task) / 5)));
+export const lightenableTask = (task: Task) => !task.done && Boolean(task.targetUnit &&
+  lightenableUnits.has(task.targetUnit)) && lightSize(task) < taskSize(task);
+
+function resized(task: Task, size: number): Task {
+  return {
+    ...task, minutes: Math.max(1, Math.round(task.minutes * size / taskSize(task))),
+    ...(task.targetAmount !== undefined ? { targetAmount: size } : {}),
+    ...(task.pages !== undefined ? { pages: size } : {}),
+  };
+}
+
+/**
+ * Seçilen günün bölünebilen görevlerini beşte bire indirir. Kalan miktar sonraki dört güne yalnızca
+ * o gün hafif kalıyorsa ve boş saat varsa eklenir; sığmayan kısım borç olarak taşınmaz.
+ */
 export function lightenDay(profile: Profile, days: Day[], selected: string): Day[] | undefined {
   const current = days.find(day => day.date === selected);
-  const destination = Array.from({ length: 4 }, (_, index) => addDays(selected, index + 1));
   if (!current || current.lightened) return;
   const tasks = availableTasks(current).filter(lightenableTask);
   if (!tasks.length) return;
-  const edits = new Map(tasks.map(task => [task.id, task]));
-  const updated: Day = { ...current, lightened: true, tasks: current.tasks.map(task => {
-    if (!edits.has(task.id)) return task;
-    return {
-      ...task, minutes: Math.ceil(task.minutes / 5),
-      ...(task.targetAmount !== undefined ? { targetAmount: Math.ceil(task.targetAmount / 5) } : {}),
-      ...(task.pages !== undefined ? { pages: Math.ceil(task.pages / 5) } : {}),
-    };
-  }) };
-  const extraDays = makePlan(profile, destination[0], 4);
+  const reduced = current.tasks.map(task => tasks.includes(task) ? resized(task, lightSize(task)) : task);
   const byDate = new Map(days.map(day => [day.date, day]));
-  const reducedMinutes = updated.tasks.reduce((total, task) => total + task.minutes, 0);
-  byDate.set(selected, { ...updated, budget: reducedMinutes });
-  for (const [index, date] of destination.entries()) {
-    const day = byDate.get(date) ?? extraDays[index];
-    const shares = tasks.flatMap(task => {
-      const minutes = portion(task.minutes, index);
-      const pages = task.pages === undefined ? undefined : portion(task.pages, index);
-      const targetAmount = task.targetAmount === undefined ? undefined : portion(task.targetAmount, index);
-      if ((pages ?? targetAmount ?? minutes) === 0) return [];
-      return [{
-        ...task, id: date + '-carry-' + task.id, minutes: pages === undefined ? minutes : Math.max(1, minutes),
-        ...(targetAmount === undefined ? {} : { targetAmount }),
-        ...(pages === undefined ? {} : { pages }),
-      }];
-    });
-    if (!shares.length) continue;
-    const redistributed = [...day.tasks];
-    for (const share of shares) {
-      const existingIndex = redistributed.findIndex(task => task.goal === share.goal &&
-        (task.goal !== 'habit' || task.title === share.title) && !task.done);
-      if (existingIndex < 0) {
-        redistributed.push(share);
-        continue;
-      }
-      const existing = redistributed[existingIndex];
-      redistributed[existingIndex] = {
-        ...existing,
-        minutes: existing.minutes + share.minutes,
-        ...(existing.targetAmount !== undefined && share.targetAmount !== undefined
-          ? { targetAmount: existing.targetAmount + share.targetAmount } : {}),
-        ...(existing.pages !== undefined && share.pages !== undefined
-          ? { pages: existing.pages + share.pages } : {}),
-      };
+  byDate.set(selected, {
+    ...current, lightened: true, tasks: reduced, budget: reduced.reduce((total, task) => total + task.minutes, 0),
+  });
+  const load = (list: Task[]) => list.filter(task => !allDay(task.goal)).reduce((total, task) => total + task.minutes, 0);
+  for (let index = 0; index < 4; index++) {
+    const date = addDays(selected, index + 1);
+    const day = byDate.get(date);
+    // Mola ve sınav günlerine yük taşınmaz.
+    if (!day?.tasks.length || examPhase(profile, date) === 'exam') continue;
+    const limit = dayLimit(profile, date, 0);
+    const finished = day.tasks.filter(task => task.done);
+    let open = day.tasks.filter(task => !task.done);
+    let changed = false;
+    for (const task of tasks) {
+      const remaining = taskSize(task) - lightSize(task);
+      const size = Math.floor(remaining / 4) + (index < remaining % 4 ? 1 : 0);
+      if (!size) continue;
+      const share = resized(task, size);
+      const same = open.find(item => item.goal === task.goal && item.title === task.title && item.targetUnit === task.targetUnit);
+      const candidate = same
+        ? open.map(item => item === same ? { ...resized(item, taskSize(item) + size), minutes: item.minutes + share.minutes } : item)
+        : [...open, { ...share, id: `${date}-carry-${task.id}` }];
+      if (load([...finished, ...candidate]) > limit.minutes || (!same && candidate.length > limit.tasks)) continue;
+      const placed = placeTasks(profile, date, candidate, finished.filter(item => item.startTime)
+        .map((item): Span => [toMinutes(item.startTime!), toMinutes(item.startTime!) + item.minutes]));
+      if (placed.length !== candidate.length) continue;
+      open = placed;
+      changed = true;
     }
-    const budget = availableTasks({ ...day, tasks: redistributed }).reduce((total, task) => total + task.minutes, 0);
-    const placed = placeTasks(profile, date, redistributed.filter(task => !task.done));
-    // Taşınan miktar dolu bir saate denk gelecekse plan hiç değiştirilmez.
-    if (placed.length !== redistributed.filter(task => !task.done).length) return;
-    byDate.set(date, {
-      ...day, startTime: undefined, budget, edited: true,
-      tasks: [...redistributed.filter(task => task.done), ...placed],
-    });
+    if (!changed) continue;
+    const next = [...finished, ...open].sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'));
+    byDate.set(date, { ...day, startTime: undefined, edited: true, tasks: next, budget: next.reduce((total, task) => total + task.minutes, 0) });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

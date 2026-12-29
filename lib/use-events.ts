@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { eventColumns, fromRow, toRow, type CalendarEvent, type EventDraft, type EventRow } from './events';
-import { dateKey } from './hijri';
+import { addDays, dateKey } from './hijri';
 import { monthGrid, monthOf } from './month-grid';
+import { PLAN_DAYS } from './planner';
 import { supabase } from './supabase';
 
 type GoogleResult = {
@@ -17,6 +18,8 @@ export type GoogleLink = {
 };
 
 const refreshMs = 5 * 60_000;
+/** Planın uzandığı aylar; Google etkinliklerinin planda dolu sayılması için okunur. */
+const planMonths = () => [...new Set([0, 28, PLAN_DAYS].map((days) => monthOf(addDays(dateKey(new Date()), days))))];
 
 async function google<T>(path: string, method = 'GET'): Promise<T> {
   const { data } = await supabase!.auth.getSession();
@@ -45,6 +48,7 @@ async function readOwnEvents() {
 export function useEvents(userId: string) {
   const [own, setOwn] = useState<CalendarEvent[]>([]);
   const [ownFailed, setOwnFailed] = useState(false);
+  const [ownLoaded, setOwnLoaded] = useState(false);
   const [byMonth, setByMonth] = useState<Record<string, CalendarEvent[]>>({});
   const [link, setLink] = useState<GoogleLink>({ state: 'loading' });
   const month = useRef(monthOf(dateKey(new Date())));
@@ -56,6 +60,7 @@ export function useEvents(userId: string) {
     try {
       setOwn(await readOwnEvents());
       setOwnFailed(false);
+      setOwnLoaded(true);
     } catch { setOwnFailed(true); }
   }, []);
 
@@ -105,6 +110,17 @@ export function useEvents(userId: string) {
     };
   }, [userId, loadOwn, loadGoogle]);
 
+  const connected = link.state === 'on';
+  useEffect(() => {
+    if (!connected) return;
+    const load = () => {
+      if (document.visibilityState === 'visible') planMonths().forEach((target) => void loadGoogle(target));
+    };
+    load();
+    document.addEventListener('visibilitychange', load);
+    return () => document.removeEventListener('visibilitychange', load);
+  }, [connected, loadGoogle]);
+
   // Google izin ekranından dönüşte sonucu bir kez bildirir.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -146,9 +162,11 @@ export function useEvents(userId: string) {
   }
 
   // Ay ızgaraları birbirine taştığı için aynı etkinlik iki ayda da gelebilir.
-  const fromGoogle = new Map(Object.values(byMonth).flat().map((event) => [event.id, event]));
+  const events = useMemo(() => [
+    ...own, ...new Map(Object.values(byMonth).flat().map((event) => [event.id, event])).values(),
+  ], [own, byMonth]);
   return {
-    events: [...own, ...fromGoogle.values()], ownFailed, link, showMonth, save, remove, connect, disconnect,
+    events, ownFailed, settled: ownLoaded || ownFailed, link, showMonth, save, remove, connect, disconnect,
     retry: () => { void loadOwn(); void loadGoogle(month.current, true); },
   };
 }
