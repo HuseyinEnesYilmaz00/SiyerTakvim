@@ -29,8 +29,11 @@ export function examMessage(exams: ExamInfo | undefined, today: string, tomorrow
   return null;
 }
 
-export function reminderMessage(date: string, todayTitle?: string, tomorrowTitle?: string, exam?: { title: string; body: string } | null) {
-  if (exam) return { title: exam.title, body: todayTitle ? `${exam.body} Bugün: ${todayTitle}.` : exam.body, url: '/' };
+export function reminderMessage(date: string, todayTitle?: string, tomorrowTitle?: string, personal?: { title: string; body: string } | null) {
+  if (personal) {
+    const special = todayTitle ? ` Bugün: ${todayTitle}.` : tomorrowTitle ? ` Yarın: ${tomorrowTitle}.` : '';
+    return { title: personal.title, body: personal.body + special, url: '/' };
+  }
   if (todayTitle) return { title: todayTitle, body: 'Bugünün planına göz at ve günün izini bırak.', url: '/' };
   if (tomorrowTitle) return { title: `Yarın: ${tomorrowTitle}`, body: 'Bugünkü görevlerini işaretle, yarına hazırlan.', url: '/' };
   const dayNumber = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
