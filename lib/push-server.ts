@@ -2,14 +2,15 @@ import { createECDH } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
 import { examMessage, reminderMessage, type ExamInfo } from './reminder-message';
-import { isStillTimely, localDate, nextReminderAt } from './reminder-schedule';
+import { currentSlot, localDate, nextReminderAt } from './reminder-schedule';
 import { specialDayFor } from './special-days';
+import { weeklySummary, type WeekDay } from './weekly-summary';
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 type DueRow = PushTarget & { id: string; user_id: string; reminder_time: string; timezone: string };
 
 // Ücretsiz Workers planı çağrı başına 50 alt isteğe izin verir:
-// 2 sorgu + en fazla 20 sahiplenme + 20 gönderim + 3 toplu güncelleme.
+// 3 sorgu + en fazla 20 sahiplenme + 20 gönderim + 3 toplu güncelleme.
 const batchSize = 20;
 const parallelSends = 5;
 const retryDelayMs = 5 * 60 * 1000;
@@ -100,7 +101,10 @@ export async function sendDueReminders(now = new Date()) {
     result.data.forEach(row => claimed.add(row.id));
   }
 
-  const sendable = due.filter(row => claimed.has(row.id) && isStillTimely(row.reminder_time, row.timezone, now));
+  const sendable = due.flatMap(row => {
+    const slot = claimed.has(row.id) ? currentSlot(row.reminder_time, row.timezone, now) : null;
+    return slot ? [{ ...row, slot, today: localDate(new Date(slot.at), row.timezone) }] : [];
+  });
   const exams = new Map<string, ExamInfo>();
   if (sendable.length) {
     const profiles = await db.from('journeys')
@@ -110,14 +114,30 @@ export async function sendDueReminders(now = new Date()) {
     if (profiles.error) console.error('exam lookup failed', profiles.error.message);
     else for (const profile of profiles.data) exams.set(profile.user_id, profile);
   }
+  const weeks = new Map<string, WeekDay[]>();
+  const weekly = sendable.filter(row => row.slot.weekly);
+  if (weekly.length) {
+    // Aynı çalışmada zamanı gelen pazarların hepsi aynı tarihtir.
+    const sunday = weekly[0].today;
+    const monday = new Date(Date.parse(sunday) - 6 * 86_400_000).toISOString().slice(0, 10);
+    const progress = await db.rpc('week_progress', {
+      user_ids: [...new Set(weekly.map(row => row.user_id))], first_day: monday, last_day: sunday,
+    });
+    // Okunamazsa sayı içermeyen yeni hafta mesajı gider.
+    if (progress.error) console.error('week lookup failed', progress.error.message);
+    else for (const week of progress.data as { user_id: string; days: WeekDay[] }[]) weeks.set(week.user_id, week.days);
+  }
   const sent: string[] = [], gone: string[] = [], retry: string[] = [];
   let rejected = 0;
   for (let index = 0; index < sendable.length; index += parallelSends) {
     await Promise.all(sendable.slice(index, index + parallelSends).map(async row => {
-      const today = localDate(now, row.timezone);
-      const tomorrow = localDate(now, row.timezone, 1);
+      const { today, slot } = row;
+      const tomorrow = localDate(new Date(slot.at), row.timezone, 1);
+      // Pazar akşamı eklenen ikinci bildirim, sabah gitmiş sınav mesajını tekrarlamaz.
+      const exam = slot.hour === Number(row.reminder_time.slice(0, 2))
+        ? examMessage(exams.get(row.user_id), today, tomorrow, slot.hour) : null;
       const message = reminderMessage(today, specialDayFor(today)?.title, specialDayFor(tomorrow)?.title,
-        examMessage(exams.get(row.user_id), today, tomorrow, Number(row.reminder_time.slice(0, 2))));
+        exam ?? (slot.weekly ? weeklySummary(weeks.get(row.user_id) ?? []) : null));
       const status = await sendPush(row, message, 6 * 60 * 60);
       if (status >= 200 && status < 300) sent.push(row.id);
       else if (isGone(status)) gone.push(row.id);

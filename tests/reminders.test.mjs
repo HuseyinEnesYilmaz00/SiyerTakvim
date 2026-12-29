@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isStillTimely, localDate, nextReminderAt, validTimezone } from '../lib/reminder-schedule.ts';
+import { currentSlot, localDate, nextReminderAt, validTimezone } from '../lib/reminder-schedule.ts';
+import { weeklySummary } from '../lib/weekly-summary.ts';
 import { examMessage, reminderMessage } from '../lib/reminder-message.ts';
 
 const next = (time, zone, now) => nextReminderAt(time, zone, new Date(now)).toISOString();
@@ -28,9 +29,9 @@ test('a full year of daily sends never drifts, including across DST', () => {
   }
 });
 test('late reminders are skipped after two hours', () => {
-  assert.equal(isStillTimely('21:30', 'Europe/Istanbul', new Date('2026-12-29T18:31:00Z')), true);
-  assert.equal(isStillTimely('23:30', 'Europe/Istanbul', new Date('2026-12-29T21:30:00Z')), true);
-  assert.equal(isStillTimely('21:30', 'Europe/Istanbul', new Date('2026-12-30T00:00:00Z')), false);
+  assert.equal(currentSlot('21:30', 'Europe/Istanbul', new Date('2026-12-29T18:31:00Z')) !== null, true);
+  assert.equal(currentSlot('23:30', 'Europe/Istanbul', new Date('2026-12-29T21:30:00Z')) !== null, true);
+  assert.equal(currentSlot('21:30', 'Europe/Istanbul', new Date('2026-12-30T00:00:00Z')) !== null, false);
 });
 test('invalid timezone falls back to Istanbul', () => {
   assert.equal(validTimezone('Mars/Base'), 'Europe/Istanbul');
@@ -57,4 +58,36 @@ test('exam wishes go out the evening before, or early on the day', () => {
 });
 test('a holy night is still mentioned beside an exam wish', () => {
   assert.match(reminderMessage('2027-01-04', 'Miraç Kandili', undefined, { title: 'Yarın sınavın var', body: 'Dua.' }).body, /Miraç Kandili/);
+});
+
+test('the weekly summary goes out on Sunday evening', () => {
+  const slot = (time, now) => currentSlot(time, 'Europe/Istanbul', new Date(now));
+  // 3 January 2027 is a Sunday.
+  assert.equal(slot('21:30', '2027-01-03T18:31:00Z').weekly, true);
+  assert.equal(slot('21:30', '2027-01-02T18:31:00Z').weekly, false);
+  // A retry after midnight still belongs to Sunday.
+  assert.equal(slot('23:55', '2027-01-03T21:05:00Z').weekly, true);
+  // Morning reminders keep their time and get one extra message at 20:00.
+  assert.equal(slot('07:00', '2027-01-03T04:01:00Z').weekly, false);
+  assert.equal(next('07:00', 'Europe/Istanbul', '2027-01-03T04:01:00Z'), '2027-01-03T17:00:00.000Z');
+  assert.equal(slot('07:00', '2027-01-03T17:01:00Z').weekly, true);
+  assert.equal(next('07:00', 'Europe/Istanbul', '2027-01-03T17:01:00Z'), '2027-01-04T04:00:00.000Z');
+});
+test('the weekly summary praises every kind of week and never mentions what was missed', () => {
+  const week = (counts, notes = 0) => counts.map((count, index) => ({
+    tasks: [...Array(count).fill({ done: true }), { done: false }], noted: index < notes,
+  }));
+  assert.match(weeklySummary(week([2, 2, 2, 2, 2, 2, 2])).body, /her güne .* 14 adım/);
+  assert.match(weeklySummary(week([1, 0, 3, 1, 1, 0, 0], 2)).body, /4 güne .* 6 adım .* 2 gününü/);
+  assert.match(weeklySummary(week([1, 0, 0, 1, 0, 0, 0])).body, /2 gün gönlüne/);
+  assert.match(weeklySummary(week([0, 0, 0, 1, 0, 0, 0])).body, /güzel bir adım/);
+  assert.match(weeklySummary(week([0, 0, 0], 1)).body, /bir gününü yazıya/);
+  assert.equal(weeklySummary(week([0, 0, 0])).title, 'Yeni bir hafta başlıyor');
+  assert.match(weeklySummary([{ tasks: [{ done: false, prayers: ['aksam'] }], noted: false }]).body, /güzel bir adım/);
+  assert.equal(weeklySummary([]).title, 'Yeni bir hafta başlıyor');
+  for (let active = 0; active <= 7; active++) for (const notes of [0, 1, 3]) {
+    const { body } = weeklySummary(week([...Array(active).fill(1), ...Array(7 - active).fill(0)], notes));
+    assert.doesNotMatch(body, /eksik|kaçır|yapmad|sadece|yalnızca|maalesef|%|7 gün/i);
+    assert.ok(body.length < 160, body);
+  }
 });
