@@ -43,7 +43,7 @@ export async function sendPush(target: PushTarget, payload: object, ttlSeconds: 
         TTL: ttlSeconds,
         urgency: 'high',
         vapidDetails: {
-          subject: process.env.VAPID_SUBJECT || 'https://siyer-takvim.huseyinenesyilmaz.workers.dev',
+          subject: process.env.VAPID_SUBJECT || 'https://siyertakvim.com',
           publicKey: vapidPublicKey()!,
           privateKey: vapidPrivateKey(),
         },
