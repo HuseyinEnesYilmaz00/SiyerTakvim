@@ -1,3 +1,4 @@
+import { eventSpans } from './events';
 import { addDays, dayOffset, weekdayOf } from './hijri';
 import type { Profile } from './planner';
 
@@ -10,16 +11,16 @@ export const toClock = (minute: number) =>
 
 const isStudent = (profile: Profile) => profile.role === 'ogrenci' || profile.role === 'ikisi';
 
-/** Kullanıcının dolu olduğu saatler. Dönem bitince dersler sayılmaz. */
+/** Kullanıcının dolu olduğu saatler: ders, iş, diğer program ve takvimdeki saatli etkinlikler. */
 export function busySpans(profile: Profile, date: string): Span[] {
   const worker = profile.role === 'calisan' || profile.role === 'ikisi';
   const classes = isStudent(profile) && (!profile.termEnd || date <= profile.termEnd) ? profile.classes ?? [] : [];
   const work = worker ? profile.workHours ?? [] : [];
   const weekday = weekdayOf(date);
-  return [...classes, ...work, ...(profile.commitments ?? [])]
+  const blocks = [...classes, ...work, ...(profile.commitments ?? [])]
     .filter(block => block.weekday === weekday)
-    .map((block): Span => [toMinutes(block.start), toMinutes(block.end)])
-    .sort((a, b) => a[0] - b[0]);
+    .map((block): Span => [toMinutes(block.start), toMinutes(block.end)]);
+  return [...blocks, ...eventSpans(profile.busyEvents ?? [], date)].sort((a, b) => a[0] - b[0]);
 }
 
 export const overlaps = (spans: Span[], [start, end]: Span) => spans.some(([from, to]) => from < end && to > start);

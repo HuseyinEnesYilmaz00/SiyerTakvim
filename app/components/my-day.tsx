@@ -323,7 +323,7 @@ export function MyDay({
 
           {day?.lightened && (
             <p className="text-sm text-primary" role="status">
-              Yük azaltıldı. Kalan miktar sonraki dört güne dağıtıldı.
+              Yükün hafifledi. Kalan miktar, yalnızca yeri olan sonraki günlere eklendi. Tek bir görev bile zincirini sürdürür.
             </p>
           )}
 
