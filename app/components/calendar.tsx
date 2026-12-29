@@ -10,6 +10,7 @@ import { marksFor, type CalendarMark } from '@/lib/public-holidays';
 import { eventsOn, timeLabel, type CalendarEvent } from '@/lib/events';
 import { glass } from '@/lib/glass';
 import { EventList, eventColor } from './event-list';
+import { DualDate } from './dual-date';
 import { Sky } from './sky';
 import { ImsakiyeCard } from './imsakiye-card';
 
@@ -63,6 +64,8 @@ export function Calendar({
   const fastingToday = dayMap.get(today)?.tasks.some((task) => fastingGoals.includes(task.goal));
 
   useEffect(() => onMonth(month), [month, onMonth]);
+  // Ay iki hicri aya yayılır; başlık seçili günün, başka aydaysak ay ortasının hicri ayını gösterir.
+  const headingHijri = hijriDate(monthOf(selected) === month ? selected : `${month}-15`);
 
   function select(date: string) {
     setSelected(date);
@@ -72,14 +75,16 @@ export function Calendar({
   return (
     <section className="max-w-5xl mx-auto space-y-8" aria-label="Takvim">
       <Sky className="!max-w-5xl">
-        <div className="flex items-start justify-between gap-3">
-          <div aria-live="polite">
-            <h1 className="text-[2.5rem] sm:text-6xl font-semibold leading-none tracking-tight text-foreground">
-              {longDate(`${month}-01`, { month: 'long' })}{' '}
-              <span className="font-light text-muted-foreground">{month.slice(0, 4)}</span>
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-muted-foreground">{hijriSpan(month)}</p>
-          </div>
+        <div aria-live="polite">
+          <DualDate
+            main={longDate(`${month}-01`, { month: 'long' })}
+            mainNote={month.slice(0, 4)}
+            hijri={hijriMonths[headingHijri.month - 1]}
+            hijriNote={headingHijri.year}
+          />
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="text-sm sm:text-base text-muted-foreground">{hijriSpan(month)}</p>
           <div className="flex items-center -mr-2">
             <button type="button" aria-label="Önceki ay" onClick={() => setMonth(shiftMonth(month, -1))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}>
               <ChevronLeft className="size-5" />
