@@ -20,16 +20,16 @@ import {
 } from 'lucide-react';
 import {
   availableTasks,
-  hijriLabel,
   lightenableTask,
   taskAmount,
   taskTitle,
   type Day,
 } from '@/lib/planner';
-import { addDays, hijriDate, mondayOf, ramadanStartFor } from '@/lib/hijri';
+import { addDays, hijriDate, hijriMonths, mondayOf, ramadanStartFor } from '@/lib/hijri';
 import type { BadgeDefinition } from '@/lib/badges';
 import { glass } from '@/lib/glass';
 import { Moon as MoonPhase } from './moon';
+import { DualDate } from './dual-date';
 import { Sky } from './sky';
 import { longDate } from '@/lib/month-grid';
 import { marksFor } from '@/lib/public-holidays';
@@ -116,6 +116,8 @@ export function MyDay({
   const doneCount = tasks.filter((task) => task.done).length;
   const week = Array.from({ length: 7 }, (_, index) => addDays(mondayOf(date), index));
   const marks = marksFor(date);
+  const hijri = hijriDate(date);
+  const weekLabel = week.includes(today) ? 'Bu hafta' : `${longDate(week[0], { day: 'numeric', month: 'short' })} – ${longDate(week[6], { day: 'numeric', month: 'short' })}`;
 
   const moodOptions = [
     { value: 'huzurlu', icon: Moon, label: 'Huzurlu' },
@@ -135,29 +137,25 @@ export function MyDay({
     <section className="max-w-2xl mx-auto space-y-12 relative">
       {/* Gün başlığı ve hafta şeridi */}
       <Sky className="!max-w-[45rem]">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-base text-muted-foreground">
-              {longDate(date, { weekday: 'long' })}{date === today && ', bugün'}
-            </p>
-            <h1 className="mt-1.5 text-[2.75rem] sm:text-6xl font-semibold leading-none tracking-tight text-foreground">
-              {longDate(date, { day: 'numeric', month: 'long' })}
-            </h1>
-            <p className="mt-3 flex items-center gap-2 text-sm sm:text-base text-muted-foreground">
-              <MoonPhase day={hijriDate(date).day} className="size-5" /> {hijriLabel(date)}
-            </p>
-          </div>
-          <div className="flex items-center -mr-2">
-            <button type="button" aria-label="Önceki hafta" onClick={() => onSelectDate(addDays(date, -7))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}><ChevronLeft className="size-5" /></button>
-            <button type="button" aria-label="Sonraki hafta" onClick={() => onSelectDate(addDays(date, 7))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}><ChevronRight className="size-5" /></button>
-          </div>
-        </div>
+        <DualDate
+          main={longDate(date, { day: 'numeric', month: 'long' })}
+          mainNote={`${longDate(date, { weekday: 'long' })}${date === today ? ', bugün' : ''}`}
+          hijri={`${hijri.day} ${hijriMonths[hijri.month - 1]}`}
+          hijriNote={<><MoonPhase day={hijri.day} className="size-4 sm:size-5" /> {hijri.year}</>}
+        />
 
         {marks.map((mark) => (
           <p key={mark.title} className="mt-3 text-base font-medium text-[var(--gold-text)]">{mark.title}</p>
         ))}
 
-        <div className="mt-7 grid grid-cols-7 -mx-1.5">
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">{weekLabel}</p>
+          <div className="flex items-center -mr-2">
+            <button type="button" aria-label="Önceki hafta" onClick={() => onSelectDate(addDays(date, -7))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}><ChevronLeft className="size-5" /></button>
+            <button type="button" aria-label="Sonraki hafta" onClick={() => onSelectDate(addDays(date, 7))} className={`${glass.btnQuiet} size-11 flex items-center justify-center`}><ChevronRight className="size-5" /></button>
+          </div>
+        </div>
+        <div className="mt-2 grid grid-cols-7 -mx-1.5">
           {week.map((key) => {
             const planned = days.find((item) => item.date === key);
             const weekTasks = planned ? availableTasks(planned) : [];
