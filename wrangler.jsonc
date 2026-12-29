@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "takvim",
+  "name": "siyer-takvim",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-07",
   // Panelden tanımlanan çalışma zamanı değişkenleri yayın sırasında silinmesin.
