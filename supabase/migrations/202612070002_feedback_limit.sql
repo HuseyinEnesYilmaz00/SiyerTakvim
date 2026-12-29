@@ -1,11 +1,11 @@
 create schema if not exists private;
 
-create table private.feedback_windows (
+create table if not exists private.feedback_windows (
   user_id uuid primary key references auth.users(id) on delete cascade,
   next_allowed timestamptz not null
 );
 
-create function public.claim_feedback_slot()
+create or replace function public.claim_feedback_slot()
 returns boolean
 language plpgsql
 security definer
