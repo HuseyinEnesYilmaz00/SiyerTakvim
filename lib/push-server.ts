@@ -1,15 +1,15 @@
 import { createECDH } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
-import { reminderMessage } from './reminder-message';
+import { examMessage, reminderMessage, type ExamInfo } from './reminder-message';
 import { isStillTimely, localDate, nextReminderAt } from './reminder-schedule';
 import { specialDayFor } from './special-days';
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
-type DueRow = PushTarget & { id: string; reminder_time: string; timezone: string };
+type DueRow = PushTarget & { id: string; user_id: string; reminder_time: string; timezone: string };
 
 // Ücretsiz Workers planı çağrı başına 50 alt isteğe izin verir:
-// 1 sorgu + en fazla 20 sahiplenme + 20 gönderim + 3 toplu güncelleme.
+// 2 sorgu + en fazla 20 sahiplenme + 20 gönderim + 3 toplu güncelleme.
 const batchSize = 20;
 const parallelSends = 5;
 const retryDelayMs = 5 * 60 * 1000;
@@ -70,7 +70,7 @@ export async function sendDueReminders(now = new Date()) {
   const db = adminClient();
   const table = () => db.from('push_subscriptions');
   const { data, error } = await table()
-    .select('id, endpoint, p256dh, auth, reminder_time, timezone')
+    .select('id, user_id, endpoint, p256dh, auth, reminder_time, timezone')
     .eq('active', true).lte('next_send_at', now.toISOString())
     .order('next_send_at').limit(batchSize);
   if (error) throw new Error(`Subscription query failed: ${error.message}`);
@@ -91,13 +91,23 @@ export async function sendDueReminders(now = new Date()) {
   }
 
   const sendable = due.filter(row => claimed.has(row.id) && isStillTimely(row.reminder_time, row.timezone, now));
+  const exams = new Map<string, ExamInfo>();
+  if (sendable.length) {
+    const profiles = await db.from('journeys')
+      .select('user_id, role:profile->role, finalsStart:profile->finalsStart, examDates:profile->examDates')
+      .in('user_id', [...new Set(sendable.map(row => row.user_id))]);
+    // Sınav bilgisi okunamazsa günlük hatırlatma yine de gitsin.
+    if (profiles.error) console.error('exam lookup failed', profiles.error.message);
+    else for (const profile of profiles.data) exams.set(profile.user_id, profile);
+  }
   const sent: string[] = [], gone: string[] = [], retry: string[] = [];
   let rejected = 0;
   for (let index = 0; index < sendable.length; index += parallelSends) {
     await Promise.all(sendable.slice(index, index + parallelSends).map(async row => {
       const today = localDate(now, row.timezone);
-      const message = reminderMessage(today, specialDayFor(today)?.title,
-        specialDayFor(localDate(now, row.timezone, 1))?.title);
+      const tomorrow = localDate(now, row.timezone, 1);
+      const message = reminderMessage(today, specialDayFor(today)?.title, specialDayFor(tomorrow)?.title,
+        examMessage(exams.get(row.user_id), today, tomorrow, Number(row.reminder_time.slice(0, 2))));
       const status = await sendPush(row, message, 6 * 60 * 60);
       if (status >= 200 && status < 300) sent.push(row.id);
       else if (isGone(status)) gone.push(row.id);
