@@ -1,4 +1,54 @@
-# Siyer Takvim
+<p align="center"><img src="docs/readme/kapak.jpg" alt="Siyer Takvim: Günüm ve Takvim ekranları" width="100%"></p>
+
+<h1 align="center">Siyer Takvim</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
+  <img src="https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
+  <img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Workers">
+</p>
+
+Siyer Takvim, güzel alışkanlıklar kazanmak ve onları sürdürmek için dijital bir yol arkadaşıdır. Dersine, işine ve uykuna göre sana özel hafif bir plan kurar, sen de her gün küçük bir adım atarsın.
+
+> **Takip etmek amaç değil, süreklilik kazanmak için bir vesiledir.** Mühim olan bir gün çok şey yapmak değil, az da olsa devam edebilmektir.
+
+## Ekranlar
+
+<p align="center"><img src="docs/readme/ekranlar.jpg" alt="Günüm, koyu görünümde Takvim, yolculuk haritası ve rozetler" width="100%"></p>
+
+## Neler var?
+
+| | |
+|:---|:---|
+| 🗓️ **Sana göre plan** | Ders, iş ve uyku saatlerine görev koymaz, sınav haftalarında kendiliğinden hafifler |
+| 🕌 **Beş vakit** | Her vakti ayrı ayrı işaretlersin |
+| 🌙 **Hicrî ve miladî takvim** | İki tarih yan yana durur, özel günler takvimde görünür |
+| 🔥 **Zincir ve rozetler** | Devam ettiğin günler zincire eklenir, kazandığın rozet geri alınmaz |
+| 📝 **Günün notu** | Gün sonunda hissini yazar, notunu Ramazan'a kadar mühürlersin |
+| 🔔 **Hatırlatmalar** | Seçtiğin saatte günlük bildirim, pazar akşamı haftanın özeti gelir |
+| 📅 **Google Takvim** | İstersen bağlarsın, etkinliklerin dolu saat sayılır |
+| 📱 **Ana ekrana eklenir** | Telefonda uygulama gibi açılır, açık ve koyu görünümü var |
+
+## Gizlilik
+
+Bilgilerin yalnız planını hazırlamak, göstermek ve istersen hatırlatma göndermek için kullanılır. Yapay zekâ önerisi isteğe bağlıdır, hitap adın ve e-postan ona gönderilmez. Hesabını ve verilerini uygulamanın içinden silebilirsin.
+
+## Kurulum
+
+```bash
+git clone https://github.com/HuseyinEnesYilmaz00/SiyerTakvim.git
+cd SiyerTakvim
+npm ci
+npm run dev
+```
+
+Uygulama `http://localhost:3000` adresinde açılır. Giriş yapabilmek için aşağıdaki Supabase adımları da gerekir.
+
+<details>
+<summary><b>Teknik belge:</b> Supabase, yayın, bildirimler, plan motoru</summary>
 
 Next.js uygulaması, Supabase Auth ve PostgreSQL kullanır. Cloudflare Workers dağıtımı OpenNext üzerinden yapılır.
 
@@ -90,3 +140,7 @@ Plan yıl boyu çalışır: her zaman 56 gün ileriye kurulur ve uygulama açıl
 Saatli hiçbir görev dolu saatlere (ders, iş, diğer program, uyku) konmaz; yer yoksa görev o gün plana girmez. Bu kural `lib/planner.ts` içindeki `placeTasks` ile uygulanır ve Gemini'den bağımsızdır: Gemini yalnızca öncelik ve miktar önerir, gün ve saat seçmez. Plan varsayılan olarak hafiftir (`dayLimit`); final dönemi, sınav günü ve bir gün öncesi en fazla 10 dakikadır, finalden önceki yedi gün de hafifler (`examPhase`).
 
 Takvimdeki saatli etkinlikler de dolu saat sayılır (`busyEvents`). Uygulama açıkken bir etkinlik eklenir ya da değişirse `avoidBusyHours` yalnızca çakışan görevleri taşır. Google etkinlikleri canlı okunur ve kaydedilmez; bu yüzden Google'daki bir değişiklik plana uygulama bir sonraki açılışta yansır. Tüm gün süren ve Google'da "müsait" işaretli etkinlikler saat doldurmaz.
+
+</details>
+
+<p align="center"><sub>🌙 Siyer Takvim · Güzel alışkanlıklara açılan küçük bir kapı.</sub></p>
