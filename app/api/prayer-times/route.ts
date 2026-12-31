@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { fastingTimes, type ServiceTimings } from '@/lib/fasting-times';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -16,12 +17,11 @@ export async function GET(request: Request) {
   try {
     const response = await fetch(endpoint, { next: { revalidate: 21600 } });
     if (!response.ok) throw new Error('Prayer service failed');
-    const result = await response.json() as { data?: { timings?: { Imsak?: string; Fajr?: string; Maghrib?: string }; meta?: { timezone?: string } } };
-    const timings = result.data?.timings;
-    if (!timings?.Maghrib || !(timings.Imsak || timings.Fajr)) throw new Error('Missing timings');
+    const result = await response.json() as { data?: { timings?: ServiceTimings; meta?: { timezone?: string } } };
+    const times = fastingTimes(result.data?.timings);
+    if (!times) throw new Error('Missing timings');
     return NextResponse.json({
-      imsak: (timings.Imsak || timings.Fajr)!.slice(0, 5),
-      aksam: timings.Maghrib.slice(0, 5),
+      ...times,
       timezone: result.data?.meta?.timezone,
     });
   } catch {
